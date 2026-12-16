@@ -7,21 +7,21 @@ using WinFlow.Core.Context;
 
 namespace WinFlow.WindowsInterops.Context;
 
-public class WindowsContextService : IContextService
+public class WindowsContextService(WinFlow.Core.Services.ISettingsProvider settings) : IContextService
 {
-    public Task<AppContextSnapshot> CaptureContextSnapshotAsync(bool captureScreenshot = true, int maxDimension = 1024)
+    public Task<AppContextSnapshot> CaptureContextSnapshotAsync(bool captureScreenshot = false, int maxDimension = 1024)
     {
+        var hwnd = GetForegroundWindow();
         return Task.Run(() =>
         {
             var snapshot = new AppContextSnapshot();
-            var hwnd = GetForegroundWindow();
             if (hwnd == IntPtr.Zero)
             {
                 return snapshot;
             }
 
             snapshot.Hwnd = hwnd;
-            snapshot.WindowTitle = GetWindowTitle(hwnd);
+
 
             GetWindowThreadProcessId(hwnd, out uint pid);
             if (pid != 0)
@@ -38,11 +38,15 @@ public class WindowsContextService : IContextService
                 }
             }
 
-            // Extract selected text using UI Automation
-            snapshot.SelectedText = TryGetSelectedTextWithUia();
+            if (!captureScreenshot || !settings.Current.ContextCaptureEnabled ||
+                IsExcluded(snapshot.ProcessName, settings.Current.ScreenExclusions) ||
+                GetForegroundWindow() != hwnd) return snapshot;
+
+            snapshot.WindowTitle = GetWindowTitle(hwnd);
+            snapshot.SelectedText = TryGetSelectedTextWithUia(pid);
 
             // Capture screenshot if enabled
-            if (captureScreenshot)
+            if (GetForegroundWindow() == hwnd)
             {
                 try
                 {
@@ -72,12 +76,17 @@ public class WindowsContextService : IContextService
         return sb.ToString();
     }
 
-    private static string? TryGetSelectedTextWithUia()
+    internal static bool IsExcluded(string process, string? exclusions) =>
+        string.IsNullOrWhiteSpace(process) || (exclusions ?? "").Split(',', StringSplitOptions.TrimEntries)
+            .Any(name => name.Equals(process, StringComparison.OrdinalIgnoreCase) ||
+                         name.Equals(process + ".exe", StringComparison.OrdinalIgnoreCase));
+
+    private static string? TryGetSelectedTextWithUia(uint pid)
     {
         try
         {
             var focusedElement = AutomationElement.FocusedElement;
-            if (focusedElement == null) return null;
+            if (focusedElement == null || focusedElement.Current.ProcessId != pid || focusedElement.Current.IsPassword) return null;
 
             if (focusedElement.TryGetCurrentPattern(TextPattern.Pattern, out var patternObj) &&
                 patternObj is TextPattern textPattern)

@@ -73,9 +73,9 @@ Bring your own API key (Groq, OpenAI, Ollama, or any OpenAI-compatible endpoint)
 - **Accidental-Tap Guard & Game Passthrough**: Normal taps pass through cleanly; automatically suspends hotkeys when fullscreen games or elevated admin windows are active.
 
 ### 🧠 In-Place AI Text Transformation
-- **Context-Aware Editing**: Automatically detects selected text in your foreground window (VS Code, Word, Chrome, Notion, Slack).
+- **Context-Aware Editing**: With screen context enabled, detects selected text in your foreground window (VS Code, Word, Chrome, Notion, Slack).
 - **Spoken Instructions**: Speak commands like *"translate to French"*, *"format as JSON"*, or *"make this concise"* to rewrite highlighted text directly in place.
-- **Active Window Context**: WinFlow inspects active application titles and process information to ground transcription spelling and syntax.
+- **Active Window Context**: With your permission, WinFlow uses the active window screenshot, title and process name to ground transcription spelling and syntax.
 
 ### 📋 Intelligent Meeting Notes
 - **Dual-Channel Loopback Audio**: Captures your local microphone and system audio (e.g. Zoom, Teams, Google Meet, YouTube) simultaneously.
@@ -89,8 +89,8 @@ Bring your own API key (Groq, OpenAI, Ollama, or any OpenAI-compatible endpoint)
 
 ### 🛡️ Privacy & Local Security First
 - **Hardware-Backed Encryption**: Sensitive API keys are protected using **Windows DPAPI** (Data Protection API).
-- **Safe Clipboard Handling**: Backs up your existing clipboard before text insertion and restores it immediately.
-- **Zero Telemetry**: No tracking, no background analytics, and no remote audio storage. All notes and history are stored locally in standard JSON.
+- **Safe Clipboard Handling**: When enabled, restores supported formats after pasting unless the clipboard has changed.
+- **Zero Telemetry**: Notes and history are saved locally. Configured providers process audio and text under their retention policies. Screen context is opt-in under Settings → Privacy and may send screenshots, app names, titles and selections.
 
 ---
 

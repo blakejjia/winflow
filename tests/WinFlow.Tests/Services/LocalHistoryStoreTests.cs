@@ -15,19 +15,37 @@ public class LocalHistoryStoreTests : IDisposable
     }
 
     [Fact]
-    public async Task Append_PersistsAndReloads()
+    public async Task RetentionPreservesTotals_ClearRemovesAllEvenWithPendingWrites()
     {
         var store = new LocalHistoryStore(_tempFile);
-        store.Append(new PipelineHistoryItem { CleanedText = "Hello world from dictation" });
-        await Task.Delay(150); // fire-and-forget save
+        store.Append(new PipelineHistoryItem { Timestamp = DateTime.UtcNow.AddDays(-8), CleanedText = "old" });
+        store.Append(new PipelineHistoryItem { CleanedText = "one two", DurationSeconds = 60 });
+        store.Append(new PipelineHistoryItem { Timestamp = DateTime.UtcNow.AddDays(-8), CleanedText = "failed", ErrorMessage = "paste failed" });
+        await store.ApplyRetentionAsync(7);
+        var check = new LocalHistoryStore(_tempFile);
+        await check.LoadAsync();
+        Assert.Equal("one two", Assert.Single(check.Recent).CleanedText);
+        Assert.Equal(3, check.Stats.TotalWords);
+        Assert.Equal(2, check.Stats.TotalRuns);
+        store.Append(new PipelineHistoryItem { CleanedText = "pending" });
+        await store.ApplyRetentionAsync(0, clear: true);
+        await check.LoadAsync();
+        Assert.Empty(check.Recent);
+        Assert.Equal(0, check.Stats.TotalWords);
+    }
 
-        var reloaded = new LocalHistoryStore(_tempFile);
-        await reloaded.LoadAsync();
-
-        Assert.Single(reloaded.Recent);
-        Assert.Equal("Hello world from dictation", reloaded.Recent[0].CleanedText);
-        Assert.Equal(4, reloaded.Stats.TotalWords);
-        Assert.Equal(1, reloaded.Stats.TotalRuns);
+    [Fact]
+    public async Task LegacyLatency_DoesNotAffectNewSpeechRate()
+    {
+        await File.WriteAllTextAsync(_tempFile, """{"Stats":{"TotalWords":5000,"TotalSpeechSeconds":40}}""");
+        var store = new LocalHistoryStore(_tempFile);
+        await store.LoadAsync();
+        Assert.Equal(0, store.Stats.WordsPerMinute);
+        store.Append(new PipelineHistoryItem { CleanedText = "你好世界", DurationSeconds = 60, LatencyMs = 400 });
+        Assert.Equal(4, store.Stats.WordsPerMinute);
+        Assert.True(store.Stats.UsesCharacters);
+        Assert.Equal(5004, store.Stats.TotalWords);
+        await store.ApplyRetentionAsync(0, clear: true);
     }
 
     [Fact]

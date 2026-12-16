@@ -22,7 +22,11 @@ public class AppSettings
     public bool PauseInFullscreenGames { get; set; } = true;
     public bool PreserveClipboard { get; set; } = true;
     public bool PressEnterAfterDictation { get; set; } = false;
-    public bool ContextCaptureEnabled { get; set; } = true;
+    // Legacy ContextCaptureEnabled defaulted to true without explicit consent.
+    [System.Text.Json.Serialization.JsonPropertyName("ScreenContextOptIn")]
+    public bool ContextCaptureEnabled { get; set; }
+    public string ScreenExclusions { get; set; } = "1Password, KeePass, KeePassXC, Bitwarden";
+    public int HistoryRetentionDays { get; set; }
     public int ContextScreenshotMaxDimension { get; set; } = 1024;
 
     public string CustomVocabulary { get; set; } = string.Empty;

@@ -14,5 +14,5 @@ public class AppContextSnapshot
 
 public interface IContextService
 {
-    Task<AppContextSnapshot> CaptureContextSnapshotAsync(bool captureScreenshot = true, int maxDimension = 1024);
+    Task<AppContextSnapshot> CaptureContextSnapshotAsync(bool captureScreenshot = false, int maxDimension = 1024);
 }

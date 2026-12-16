@@ -17,6 +17,7 @@ public interface IHistoryStore
     /// <summary>Persists changes to an existing item (e.g. a manual retry recovered its text).</summary>
     void Update(PipelineHistoryItem item);
     Task LoadAsync();
+    Task ApplyRetentionAsync(int days, bool clear = false);
 }
 
 public class UsageStats
@@ -58,6 +59,7 @@ public class LocalHistoryStore : IHistoryStore
 {
     private const int MaxItems = 200;
     private readonly string _filePath;
+    private readonly SemaphoreSlim _writes = new(1, 1);
     private readonly object _gate = new();
     private List<PipelineHistoryItem> _items = new();
     private UsageStats _stats = new();
@@ -174,24 +176,48 @@ public class LocalHistoryStore : IHistoryStore
         return count;
     }
 
-    private async Task SaveAsync()
+    public async Task ApplyRetentionAsync(int days, bool clear = false)
     {
-        string json;
         lock (_gate)
         {
-            json = JsonSerializer.Serialize(new StoredHistory { Items = _items, Stats = _stats }, JsonOptions);
+            if (clear)
+            {
+                _items.Clear();
+                _stats = new();
+            }
+            else
+            {
+                if (days is not (7 or 30 or 90)) return;
+                var cutoff = DateTime.UtcNow.AddDays(-days);
+                if (_items.RemoveAll(item => item.Timestamp.ToUniversalTime() < cutoff) == 0) return;
+            }
         }
+        await SaveAsync(reportErrors: true);
+    }
+
+    private async Task SaveAsync(bool reportErrors = false)
+    {
+        await _writes.WaitAsync();
         try
         {
+            string json;
+            lock (_gate)
+            {
+                json = JsonSerializer.Serialize(new StoredHistory { Items = _items, Stats = _stats }, JsonOptions);
+            }
             var dir = Path.GetDirectoryName(_filePath);
             if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
             var tmp = _filePath + ".tmp";
             await File.WriteAllTextAsync(tmp, json);
             File.Move(tmp, _filePath, overwrite: true);
         }
-        catch
+        catch when (!reportErrors)
         {
-            // Best effort; history is a convenience, never a reason to fail a dictation.
+            // An automatic history write must not interrupt dictation.
+        }
+        finally
+        {
+            _writes.Release();
         }
     }
 

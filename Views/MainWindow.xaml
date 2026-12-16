@@ -81,7 +81,7 @@
                     <StackPanel MaxWidth="900" HorizontalAlignment="Stretch" Margin="32,12,32,24">
                         <ui:TextBlock x:Name="GreetingText" FontTypography="TitleLarge" Text="Welcome back."/>
                         <TextBlock Style="{StaticResource PageSubtitleTextStyle}"
-                                   Text="Your voice-writing space. Everything here stays on this PC."/>
+                                   Text="History is saved on this PC. Your configured providers process audio and text."/>
 
                         <!-- Hero: the one thing this app does -->
                         <Border Background="{DynamicResource HeroBackgroundBrush}"
@@ -224,7 +224,7 @@
                                            Style="{StaticResource EmptyStateBodyStyle}"/>
                             </StackPanel>
                         </Border>
-                        <TextBlock Text="Counted on this PC only. Nothing is uploaded."
+                        <TextBlock Text="Speed and time saved use all timed dictations. Savings assume typing at 40 words per minute."
                                    Style="{StaticResource CaptionTextStyle}" Margin="2,16,0,0"/>
                     </StackPanel>
                 </ScrollViewer>
@@ -795,12 +795,12 @@
                                     <ui:SymbolIcon Symbol="ShieldCheckmark24" FontSize="20" Margin="4,0,16,0" VerticalAlignment="Center"/>
                                     <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                         <TextBlock Text="Privacy" Style="{StaticResource SettingTitleTextStyle}"/>
-                                        <TextBlock Text="Screen context, clipboard protection, what stays on this PC" Style="{StaticResource SettingDescriptionTextStyle}"/>
+                                        <TextBlock Text="Screen permissions, excluded apps, clipboard and history retention" Style="{StaticResource SettingDescriptionTextStyle}"/>
                                     </StackPanel>
                                 </Grid>
                             </ui:CardAction>
 
-                            <TextBlock Text="WinFlow · your voice stays yours" Margin="2,20,0,8"
+                            <TextBlock Text="WinFlow · Manage data in Privacy" Margin="2,20,0,8"
                                        FontSize="12" Foreground="{DynamicResource TextFillColorTertiaryBrush}"/>
                         </StackPanel>
                     </ScrollViewer>

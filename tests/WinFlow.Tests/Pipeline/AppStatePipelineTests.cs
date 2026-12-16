@@ -53,8 +53,12 @@ public class AppStatePipelineTests
             SelectedText = null
         };
 
-        public Task<AppContextSnapshot> CaptureContextSnapshotAsync(bool captureScreenshot = true, int maxDimension = 1024)
-            => Task.FromResult(Snapshot);
+        public bool? RequestedScreen { get; private set; }
+        public Task<AppContextSnapshot> CaptureContextSnapshotAsync(bool captureScreenshot = false, int maxDimension = 1024)
+        {
+            RequestedScreen = captureScreenshot;
+            return Task.FromResult(Snapshot);
+        }
     }
 
     private class MockTranscriptionService : ITranscriptionService
@@ -145,6 +149,7 @@ public class AppStatePipelineTests
         Assert.Equal(PipelinePhase.Recording, appState.Phase);
         Assert.True(audio.IsRecording);
 
+        Assert.False(context.RequestedScreen);
         await Task.Delay(200);
         // 2. User releases CapsLock
         hook.Trigger(ShortcutAction.HoldReleased);

@@ -61,6 +61,15 @@ public class PendingAudioStore
         }
     }
 
+    public void ClearDictations(DateTime beforeUtc)
+    {
+        if (!Directory.Exists(_dir)) return;
+        foreach (var path in Directory.EnumerateFiles(_dir, "dictation-*.wav"))
+        {
+            if (File.GetLastWriteTimeUtc(path) < beforeUtc) File.Delete(path);
+        }
+    }
+
     /// <summary>Removes pending files older than the cutoff. Called once at startup.</summary>
     public void CleanupOlderThan(TimeSpan age)
     {

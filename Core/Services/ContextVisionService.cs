@@ -74,7 +74,7 @@ public class ContextVisionService : IContextVisionService
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", settings.GroqApiKey);
             request.Content = new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json");
 
-            var response = await _httpClient.SendAsync(request, ct);
+            using var response = await _httpClient.SendAsync(request, ct);
             if (!response.IsSuccessStatusCode)
             {
                 return fallbackSummary;

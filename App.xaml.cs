@@ -110,7 +110,7 @@ public partial class App : System.Windows.Application
         _appState = new AppState(
             new WasapiAudioRecorder(),
             new KeyboardHookManager(),
-            new WindowsContextService(),
+            new WindowsContextService(settingsProvider),
             transcription,
             new ContextVisionService(_httpClient, settingsProvider),
             new PostProcessingService(_httpClient, settingsProvider),

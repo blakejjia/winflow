@@ -147,6 +147,9 @@ public class AppState : IDisposable
         if (_historyStore != null)
         {
             await _historyStore.LoadAsync();
+            try { await _historyStore.ApplyRetentionAsync(Settings.HistoryRetentionDays); }
+            catch (System.IO.IOException) { /* Retry retention on the next launch. */ }
+            catch (UnauthorizedAccessException) { /* Read-only profile. */ }
             lock (_historyLock)
             {
                 _history.Clear();
@@ -218,7 +221,7 @@ public class AppState : IDisposable
             lock (_stateLock)
             {
                 _contextSnapshotTask = snapshotTask;
-                _contextVisionTask = ContinueWithVision(snapshotTask, ct);
+                _contextVisionTask = Settings.ContextCaptureEnabled ? ContinueWithVision(snapshotTask, ct) : Task.FromResult(string.Empty);
             }
         }
         catch (Exception ex)
@@ -232,7 +235,7 @@ public class AppState : IDisposable
         try
         {
             var snapshot = await snapshotTask;
-            if (ct.IsCancellationRequested) return string.Empty;
+            if (ct.IsCancellationRequested || !Settings.ContextCaptureEnabled || string.IsNullOrEmpty(snapshot.ScreenshotBase64Jpeg)) return string.Empty;
 
             return await _contextVisionService.SynthesizeContextAsync(
                 snapshot.ScreenshotBase64Jpeg,
@@ -277,7 +280,7 @@ public class AppState : IDisposable
             var sw = Stopwatch.StartNew();
             string rawTranscript = string.Empty;
             string cleanedText = string.Empty;
-            string? contextSummary = null;
+            string contextSummary = string.Empty;
             AppContextSnapshot? snapshot = null;
             string? audioPath = null;
             bool keepAudio = false;
@@ -326,7 +329,7 @@ public class AppState : IDisposable
                         snapshot = await snapshotTask;
                     }
                 }
-                var selectedText = snapshot?.SelectedText;
+                var selectedText = Settings.ContextCaptureEnabled ? snapshot?.SelectedText : null;
 
                 if (snapshot?.IsElevated == true)
                 {
@@ -367,9 +370,10 @@ public class AppState : IDisposable
                         }
                     }
 
-                    if (string.IsNullOrWhiteSpace(contextSummary))
+                    if (!Settings.ContextCaptureEnabled)
                     {
-                        contextSummary = $"User in {snapshot?.ProcessName ?? "active app"}.";
+                        contextSummary = string.Empty;
+                        selectedText = null;
                     }
 
                     // Check for "press enter" voice command
@@ -628,10 +632,26 @@ public class AppState : IDisposable
     /// Persists settings and swaps the live instance atomically so all services
     /// observe the new values on their next request.
     /// </summary>
+    public async Task ClearDictationsAsync()
+    {
+        if (Phase != PipelinePhase.Idle) throw new InvalidOperationException("Finish dictation before clearing history.");
+        var cutoff = DateTime.UtcNow;
+        lock (_historyLock) _history.Clear();
+        if (_historyStore != null) await _historyStore.ApplyRetentionAsync(0, clear: true);
+        _pendingAudio.ClearDictations(cutoff);
+    }
+
     public async Task SaveSettingsAsync(AppSettings settings)
     {
+        var previousRetention = Settings.HistoryRetentionDays;
         await _settingsService.SaveSettingsAsync(settings);
         _settingsProvider.Current = settings;
+        if (_historyStore != null && previousRetention != settings.HistoryRetentionDays && settings.HistoryRetentionDays is 7 or 30 or 90)
+        {
+            await _historyStore.ApplyRetentionAsync(settings.HistoryRetentionDays);
+            var cutoff = DateTime.UtcNow.AddDays(-settings.HistoryRetentionDays);
+            lock (_historyLock) _history.RemoveAll(i => i.Timestamp.ToUniversalTime() < cutoff);
+        }
     }
 
     public async Task WaitForIdleAsync(int timeoutMs = 5000)

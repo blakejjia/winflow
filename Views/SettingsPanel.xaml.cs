@@ -1,6 +1,8 @@
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Windows;
+using MessageBoxButton = System.Windows.MessageBoxButton;
+using MessageBoxResult = System.Windows.MessageBoxResult;
 using System.Windows.Controls;
 using WinFlow.Audio;
 using WinFlow.Core.Models;
@@ -99,6 +101,8 @@ public partial class SettingsPanel : System.Windows.Controls.UserControl
             PressEnterCheckBox.IsChecked = s.PressEnterAfterDictation;
             PreserveClipboardCheckBox.IsChecked = s.PreserveClipboard;
             ContextCaptureCheckBox.IsChecked = s.ContextCaptureEnabled;
+            ExclusionsBox.Text = s.ScreenExclusions;
+            RetentionBox.SelectedIndex = s.HistoryRetentionDays switch { 7 => 1, 30 => 2, 90 => 3, _ => 0 };
             PauseGamesCheckBox.IsChecked = s.PauseInFullscreenGames;
 
             // The registry Run value is the source of truth (installer task or in-app toggle).
@@ -156,17 +160,49 @@ public partial class SettingsPanel : System.Windows.Controls.UserControl
         _currentApiKey = ApiKeyBox.Password;
     }
 
+    internal event Action? HistoryChanged;
+
+    private async void ClearDictations_Click(object sender, RoutedEventArgs e)
+    {
+        if (System.Windows.MessageBox.Show(Window.GetWindow(this),
+            "Permanently delete local dictation history, usage totals and pending dictation recordings? Meeting notes and settings will remain.",
+            "Clear dictation data", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+        try
+        {
+            await _appState.ClearDictationsAsync();
+            ShowSnackbar("Cleared", "Local dictation data removed.", ControlAppearance.Success, SymbolRegular.CheckmarkCircle24);
+        }
+        catch (Exception ex)
+        {
+            System.Windows.MessageBox.Show("Could not finish clearing data. " + ex.Message);
+        }
+        finally { HistoryChanged?.Invoke(); }
+    }
+
     /// <summary>Invoked by MainWindow's footer Save button while a settings pane is shown.</summary>
     internal async Task SaveAsync()
     {
-        var s = _appState.Settings;
+        var current = _appState.Settings;
+        var s = System.Text.Json.JsonSerializer.Deserialize<AppSettings>(
+            System.Text.Json.JsonSerializer.Serialize(current))!;
+        var days = RetentionBox.SelectedIndex switch { 1 => 7, 2 => 30, 3 => 90, _ => 0 };
+        if (days > 0 && (current.HistoryRetentionDays == 0 || days < current.HistoryRetentionDays) &&
+            System.Windows.MessageBox.Show(Window.GetWindow(this), $"Saving will permanently delete dictation entries older than {days} days. Continue?",
+                "Shorten history retention", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+        s.HistoryRetentionDays = days;
+        s.ScreenExclusions = ExclusionsBox.Text.Trim();
+        if ((!current.ContextCaptureEnabled || current.ApiBaseUrl != BaseUrlBox.Text.Trim()) && ContextCaptureCheckBox.IsChecked == true &&
+            System.Windows.MessageBox.Show(Window.GetWindow(this),
+                $"When dictation starts, WinFlow can send a screenshot, app name, window title and selected text to {BaseUrlBox.Text.Trim()}. This may include sensitive information. Allow screen context?",
+                "Allow screen context", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
+            ContextCaptureCheckBox.IsChecked = false;
 
         s.GroqApiKey = _currentApiKey.Trim();
         s.ApiBaseUrl = BaseUrlBox.Text.Trim();
         s.TranscriptionLanguage = LanguageBox.Text.Trim();
         s.PressEnterAfterDictation = PressEnterCheckBox.IsChecked ?? false;
         s.PreserveClipboard = PreserveClipboardCheckBox.IsChecked ?? true;
-        s.ContextCaptureEnabled = ContextCaptureCheckBox.IsChecked ?? true;
+        s.ContextCaptureEnabled = ContextCaptureCheckBox.IsChecked == true;
         s.PauseInFullscreenGames = PauseGamesCheckBox.IsChecked ?? true;
 
         s.TranscriptionModel = TranscriptionModelBox.Text.Trim();
@@ -177,7 +213,13 @@ public partial class SettingsPanel : System.Windows.Controls.UserControl
         var selectedMic = (MicComboBox.SelectedItem as ComboBoxItem)?.Tag as string;
         s.SelectedMicrophoneId = selectedMic ?? string.Empty;
 
-        await _appState.SaveSettingsAsync(s);
+        try { await _appState.SaveSettingsAsync(s); }
+        catch (Exception ex)
+        {
+            System.Windows.MessageBox.Show("Could not finish saving settings or updating history. " + ex.Message);
+            return;
+        }
+        HistoryChanged?.Invoke();
         _appState.ApplyShortcutSettings();
 
         // Only touch the registry when the toggle actually changed, so a Save from

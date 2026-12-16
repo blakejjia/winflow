@@ -753,6 +753,7 @@ public partial class MainWindow : FluentWindow
         if (_settingsPanel == null)
         {
             _settingsPanel = new SettingsPanel(_appState, _httpClient);
+            _settingsPanel.HistoryChanged += () => { RefreshHistory(); RefreshHome(); };
             SettingsDetailHost.Children.Add(_settingsPanel);
         }
         _settingsPanel.ShowPane(tag);

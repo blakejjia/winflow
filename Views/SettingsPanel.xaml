@@ -230,7 +230,7 @@
 <ScrollViewer x:Name="PanePrivacy" VerticalScrollBarVisibility="Auto" Padding="0,4,0,4">
                     <StackPanel HorizontalAlignment="Stretch">
                         <TextBlock Style="{StaticResource PageSubtitleTextStyle}" Margin="0,0,0,20"
-                                      Text="WinFlow has no servers of its own. Audio and text go only to the API endpoint you configure, and history stays on this PC."/>
+                                      Text="Your configured providers process dictation and meeting audio, transcripts, vocabulary and AI requests. Provider retention policies apply."/>
 
                         <ui:CardControl Margin="0,0,0,8">
                             <ui:CardControl.Icon>
@@ -239,10 +239,10 @@
                             <ui:CardControl.Header>
                                 <StackPanel>
                                     <TextBlock Text="Understand my screen" Style="{StaticResource SettingTitleTextStyle}"/>
-                                    <TextBlock Text="Reads the active window and a small screenshot so names and jargon come out right. Off = only your audio leaves this PC." Style="{StaticResource SettingDescriptionTextStyle}"/>
+                                    <TextBlock Text="Allow screenshots, app names, window titles and selected text to be sent to your AI provider during dictation. Required for editing a selection." Style="{StaticResource SettingDescriptionTextStyle}"/>
                                 </StackPanel>
                             </ui:CardControl.Header>
-                            <ui:ToggleSwitch x:Name="ContextCaptureCheckBox" IsChecked="True"/>
+                            <ui:ToggleSwitch x:Name="ContextCaptureCheckBox" IsChecked="False"/>
                         </ui:CardControl>
 
                         <ui:CardControl Margin="0,0,0,8">
@@ -252,7 +252,7 @@
                             <ui:CardControl.Header>
                                 <StackPanel>
                                     <TextBlock Text="Protect my clipboard" Style="{StaticResource SettingTitleTextStyle}"/>
-                                    <TextBlock Text="Whatever you copied comes back after each paste, and Win+V history stays clean." Style="{StaticResource SettingDescriptionTextStyle}"/>
+                                    <TextBlock Text="Restore supported formats after pasting unless you copy something else. Some formats cannot be restored." Style="{StaticResource SettingDescriptionTextStyle}"/>
                                 </StackPanel>
                             </ui:CardControl.Header>
                             <ui:ToggleSwitch x:Name="PreserveClipboardCheckBox" IsChecked="True"/>
@@ -260,10 +260,30 @@
 
                         <ui:Card Padding="16" Margin="0,8,0,0">
                             <StackPanel>
-                                <TextBlock Text="What stays on this PC" FontWeight="Medium" Margin="0,0,0,6"/>
+                                <TextBlock Text="Exclude apps from screen context" FontWeight="Medium"/>
+                                <TextBlock Text="Comma-separated process names. Dictation audio and transcripts are still processed." TextWrapping="Wrap" Margin="0,4,0,8"/>
+                                <TextBox x:Name="ExclusionsBox" TextWrapping="Wrap" MinHeight="34"/>
+                            </StackPanel>
+                        </ui:Card>
+                        <ui:Card Padding="16" Margin="0,8,0,0">
+                            <StackPanel>
+                                <TextBlock Text="Dictation history" FontWeight="Medium"/>
+                                <TextBlock Text="Keep up to 200 entries. Older entries are removed when the limit changes and at startup. Usage totals remain. Failed recordings are cleaned up at startup after 7 days." TextWrapping="Wrap" Margin="0,4,0,8"/>
+                                <ComboBox x:Name="RetentionBox" HorizontalAlignment="Left" MinWidth="190">
+                                    <ComboBoxItem Content="No age limit"/>
+                                    <ComboBoxItem Content="7 days"/>
+                                    <ComboBoxItem Content="30 days"/>
+                                    <ComboBoxItem Content="90 days"/>
+                                </ComboBox>
+                                <ui:Button Content="Clear dictation data…" Click="ClearDictations_Click" Margin="0,12,0,0"/>
+                            </StackPanel>
+                        </ui:Card>
+                        <ui:Card Padding="16" Margin="0,8,0,0">
+                            <StackPanel>
+                                <TextBlock Text="Local files on this PC" FontWeight="Medium" Margin="0,0,0,6"/>
                                 <TextBlock FontSize="12" TextWrapping="Wrap" LineHeight="20"
                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                                           Text="• Your API key (encrypted with Windows DPAPI)&#10;• Dictation history and word counts&#10;• Meeting notes and transcripts&#10;&#10;Nothing is uploaded anywhere except the API calls you configure. No telemetry, no analytics, no accounts."/>
+                                           Text="• Your API key (encrypted with Windows DPAPI)&#10;• Dictation history and word counts&#10;• Meeting notes and transcripts&#10;&#10;Clearing dictation data does not remove meeting notes or provider records. Delete meetings individually in Notes."/>
                             </StackPanel>
                         </ui:Card>
                     </StackPanel>
