@@ -41,7 +41,7 @@ public class ModelCatalogService : IModelCatalogService
 
     public async Task<IReadOnlyList<ModelInfo>> GetModelsAsync(CancellationToken ct = default)
     {
-        var settings = _settingsProvider.Current;
+        var settings = _settingsProvider.Current.ForInference();
         // This request goes to the main endpoint, never send a separate transcription secret.
         var apiKey = settings.GroqApiKey;
         var baseUrl = settings.ApiBaseUrl.TrimEnd('/');

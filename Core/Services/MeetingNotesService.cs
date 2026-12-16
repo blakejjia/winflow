@@ -311,8 +311,8 @@ notes' language. Never invent facts; if a section has nothing, omit it. No pream
 
     private async Task<string> SummarizeAsync(string transcript, CancellationToken ct)
     {
-        var settings = _settingsProvider.Current;
-        if (string.IsNullOrWhiteSpace(settings.GroqApiKey))
+        var settings = _settingsProvider.Current.ForInference();
+        if (!settings.Local.Enabled && string.IsNullOrWhiteSpace(settings.GroqApiKey))
         {
             return "Add an API key in Settings to generate summaries. The full transcript is saved.";
         }
@@ -380,7 +380,7 @@ notes' language. Never invent facts; if a section has nothing, omit it. No pream
     /// <summary>One non-streaming chat call; null on HTTP failure.</summary>
     private async Task<string?> ChatAsync(string systemPrompt, string userContent, int maxTokens, CancellationToken ct)
     {
-        var settings = _settingsProvider.Current;
+        var settings = _settingsProvider.Current.ForInference();
         var payload = new
         {
             model = string.IsNullOrWhiteSpace(settings.PostProcessingModel) ? "openai/gpt-oss-20b" : settings.PostProcessingModel,
@@ -394,7 +394,7 @@ notes' language. Never invent facts; if a section has nothing, omit it. No pream
         };
 
         using var request = new HttpRequestMessage(HttpMethod.Post, $"{settings.ApiBaseUrl.TrimEnd('/')}/chat/completions");
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", settings.GroqApiKey);
+        if (!string.IsNullOrWhiteSpace(settings.GroqApiKey)) request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", settings.GroqApiKey);
         request.Content = new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json");
         using var response = await _httpClient.SendAsync(request, ct);
         if (!response.IsSuccessStatusCode) return null;

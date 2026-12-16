@@ -9,7 +9,13 @@
         <Grid Grid.Row="0">
 <ScrollViewer x:Name="PaneGeneral" VerticalScrollBarVisibility="Auto" Padding="0,4,16,4">
                     <StackPanel HorizontalAlignment="Stretch">
-                        <TextBlock Style="{StaticResource PageSubtitleTextStyle}" Margin="0,0,0,20" Text="The basics: how you trigger WinFlow, what it hears, and how it looks."/>
+                        <ui:CardControl Margin="0,0,0,12">
+                            <ui:CardControl.Header><TextBlock Text="Interface language / 界面语言" Style="{StaticResource SettingTitleTextStyle}"/></ui:CardControl.Header>
+                            <ComboBox x:Name="UiLanguage" SelectedIndex="0" MinWidth="144">
+                                <ComboBoxItem Content="English"/><ComboBoxItem Content="简体中文"/>
+                            </ComboBox>
+                        </ui:CardControl>
+                        <TextBlock Style="{StaticResource PageSubtitleTextStyle}" Margin="0,0,0,20" Text="{DynamicResource Ui.TheBasicsHowYouTriggerWinFlow}"/>
 
                         <ui:CardControl Margin="0,0,0,8">
                             <ui:CardControl.Icon>
@@ -17,8 +23,8 @@
                             </ui:CardControl.Icon>
                             <ui:CardControl.Header>
                                 <StackPanel>
-                                    <TextBlock Text="Shortcut" Style="{StaticResource SettingTitleTextStyle}"/>
-                                    <TextBlock Text="Hold CapsLock and speak. Double-tap for hands-free. Shift+CapsLock stays normal." Style="{StaticResource SettingDescriptionTextStyle}"/>
+                                    <TextBlock Text="{DynamicResource Ui.Shortcut}" Style="{StaticResource SettingTitleTextStyle}"/>
+                                    <TextBlock Text="{DynamicResource Ui.HoldCapsLockAndSpeakDoubleTap}" Style="{StaticResource SettingDescriptionTextStyle}"/>
                                 </StackPanel>
                             </ui:CardControl.Header>
                         </ui:CardControl>
@@ -29,8 +35,8 @@
                             </ui:CardControl.Icon>
                             <ui:CardControl.Header>
                                 <StackPanel>
-                                    <TextBlock Text="Microphone" Style="{StaticResource SettingTitleTextStyle}"/>
-                                    <TextBlock Text="Which input to record from." Style="{StaticResource SettingDescriptionTextStyle}"/>
+                                    <TextBlock Text="{DynamicResource Ui.Microphone}" Style="{StaticResource SettingTitleTextStyle}"/>
+                                    <TextBlock Text="{DynamicResource Ui.WhichInputToRecordFrom}" Style="{StaticResource SettingDescriptionTextStyle}"/>
                                 </StackPanel>
                             </ui:CardControl.Header>
                             <ComboBox x:Name="MicComboBox" Width="220"/>
@@ -42,11 +48,11 @@
                             </ui:CardControl.Icon>
                             <ui:CardControl.Header>
                                 <StackPanel>
-                                    <TextBlock Text="Spoken language" Style="{StaticResource SettingTitleTextStyle}"/>
-                                    <TextBlock Text="Empty = detect automatically. Or a code like en or zh." Style="{StaticResource SettingDescriptionTextStyle}"/>
+                                    <TextBlock Text="{DynamicResource Ui.SpokenLanguage}" Style="{StaticResource SettingTitleTextStyle}"/>
+                                    <TextBlock Text="{DynamicResource Ui.EmptyDetectAutomaticallyOrACode}" Style="{StaticResource SettingDescriptionTextStyle}"/>
                                 </StackPanel>
                             </ui:CardControl.Header>
-                            <ui:TextBox x:Name="LanguageBox" Width="110" PlaceholderText="auto"/>
+                            <ui:TextBox x:Name="LanguageBox" Width="110" PlaceholderText="{DynamicResource Ui.Auto}"/>
                         </ui:CardControl>
 
                         <ui:CardControl Margin="0,0,0,8">
@@ -55,14 +61,14 @@
                             </ui:CardControl.Icon>
                             <ui:CardControl.Header>
                                 <StackPanel>
-                                    <TextBlock Text="Theme" Style="{StaticResource SettingTitleTextStyle}"/>
-                                    <TextBlock Text="Match Windows, or pick one yourself." Style="{StaticResource SettingDescriptionTextStyle}"/>
+                                    <TextBlock Text="{DynamicResource Ui.Theme}" Style="{StaticResource SettingTitleTextStyle}"/>
+                                    <TextBlock Text="{DynamicResource Ui.MatchWindowsOrPickOneYourself}" Style="{StaticResource SettingDescriptionTextStyle}"/>
                                 </StackPanel>
                             </ui:CardControl.Header>
                             <ComboBox x:Name="ThemeComboBox" Width="140" SelectionChanged="ThemeComboBox_SelectionChanged">
-                                <ComboBoxItem Content="Use Windows"/>
-                                <ComboBoxItem Content="Dark"/>
-                                <ComboBoxItem Content="Light"/>
+                                <ComboBoxItem Content="{DynamicResource Ui.UseWindows}"/>
+                                <ComboBoxItem Content="{DynamicResource Ui.Dark}"/>
+                                <ComboBoxItem Content="{DynamicResource Ui.Light}"/>
                             </ComboBox>
                         </ui:CardControl>
                     </StackPanel>
@@ -70,7 +76,7 @@
 
 <ScrollViewer x:Name="PaneSystem" VerticalScrollBarVisibility="Auto" Padding="0,4,16,4">
                     <StackPanel HorizontalAlignment="Stretch">
-                        <TextBlock Style="{StaticResource PageSubtitleTextStyle}" Margin="0,0,0,20" Text="How WinFlow behaves alongside the rest of Windows."/>
+                        <TextBlock Style="{StaticResource PageSubtitleTextStyle}" Margin="0,0,0,20" Text="{DynamicResource Ui.HowWinFlowBehavesAlongsideTheRest}"/>
 
                         <ui:CardControl Margin="0,0,0,8">
                             <ui:CardControl.Icon>
@@ -78,8 +84,8 @@
                             </ui:CardControl.Icon>
                             <ui:CardControl.Header>
                                 <StackPanel>
-                                    <TextBlock Text="Start with Windows" Style="{StaticResource SettingTitleTextStyle}"/>
-                                    <TextBlock Text="WinFlow starts quietly in the tray when you sign in." Style="{StaticResource SettingDescriptionTextStyle}"/>
+                                    <TextBlock Text="{DynamicResource Ui.StartWithWindows}" Style="{StaticResource SettingTitleTextStyle}"/>
+                                    <TextBlock Text="{DynamicResource Ui.WinFlowStartsQuietlyInTheTray}" Style="{StaticResource SettingDescriptionTextStyle}"/>
                                 </StackPanel>
                             </ui:CardControl.Header>
                             <ui:ToggleSwitch x:Name="AutostartCheckBox"/>
@@ -91,8 +97,8 @@
                             </ui:CardControl.Icon>
                             <ui:CardControl.Header>
                                 <StackPanel>
-                                    <TextBlock Text="Stay out of fullscreen games" Style="{StaticResource SettingTitleTextStyle}"/>
-                                    <TextBlock Text="While a game owns the screen, CapsLock works normally and WinFlow keeps quiet." Style="{StaticResource SettingDescriptionTextStyle}"/>
+                                    <TextBlock Text="{DynamicResource Ui.StayOutOfFullscreenGames}" Style="{StaticResource SettingTitleTextStyle}"/>
+                                    <TextBlock Text="{DynamicResource Ui.WhileAGameOwnsTheScreen}" Style="{StaticResource SettingDescriptionTextStyle}"/>
                                 </StackPanel>
                             </ui:CardControl.Header>
                             <ui:ToggleSwitch x:Name="PauseGamesCheckBox" IsChecked="True"/>
@@ -104,8 +110,8 @@
                             </ui:CardControl.Icon>
                             <ui:CardControl.Header>
                                 <StackPanel>
-                                    <TextBlock Text="Press Enter after pasting" Style="{StaticResource SettingTitleTextStyle}"/>
-                                    <TextBlock Text="Sends the message right after dictating. You can also just say “press enter”." Style="{StaticResource SettingDescriptionTextStyle}"/>
+                                    <TextBlock Text="{DynamicResource Ui.PressEnterAfterPasting}" Style="{StaticResource SettingTitleTextStyle}"/>
+                                    <TextBlock Text="{DynamicResource Ui.SendsTheMessageRightAfterDictating}" Style="{StaticResource SettingDescriptionTextStyle}"/>
                                 </StackPanel>
                             </ui:CardControl.Header>
                             <ui:ToggleSwitch x:Name="PressEnterCheckBox"/>
@@ -115,9 +121,30 @@
 
 <ScrollViewer x:Name="PaneAi" VerticalScrollBarVisibility="Auto" Padding="0,4,16,4">
                     <StackPanel HorizontalAlignment="Stretch">
-                        <TextBlock Style="{StaticResource PageSubtitleTextStyle}" Margin="0,0,0,20"
-                                      Text="One connection, four jobs. Defaults are fast and cheap on Groq."/>
-
+                        <ui:CardControl Margin="0,0,0,12">
+                            <ui:CardControl.Header>
+                                <StackPanel>
+                                    <TextBlock Text="{DynamicResource Ui.UseLocalModels}" Style="{StaticResource SettingTitleTextStyle}"/>
+                                    <TextBlock Text="{DynamicResource Ui.UseRunningOpenAICompatibleServersOn}" Style="{StaticResource SettingDescriptionTextStyle}"/>
+                                </StackPanel>
+                            </ui:CardControl.Header>
+                            <ui:ToggleSwitch x:Name="LocalMode" Checked="LocalMode_Changed" Unchecked="LocalMode_Changed" AutomationProperties.Name="Use local models"/>
+                        </ui:CardControl>
+                        <ui:Card x:Name="LocalPanel" Padding="16" Visibility="Collapsed">
+                            <StackPanel>
+                                <TextBlock Text="{DynamicResource Ui.TranscriptionServer}" Style="{StaticResource SectionHeaderTextStyle}"/>
+                                <ui:TextBox x:Name="LocalSpeechUrl" PlaceholderText="http://127.0.0.1:8000/v1" AutomationProperties.Name="Transcription base URL"/>
+                                <ui:TextBox x:Name="LocalSpeechModel" PlaceholderText="{DynamicResource Ui.SpeechModelID}" AutomationProperties.Name="Speech model ID" Margin="0,8,0,18"/>
+                                <TextBlock Text="{DynamicResource Ui.ChatServer}" Style="{StaticResource SectionHeaderTextStyle}"/>
+                                <ui:TextBox x:Name="LocalChatUrl" PlaceholderText="http://127.0.0.1:1234/v1" AutomationProperties.Name="Chat base URL"/>
+                                <ui:TextBox x:Name="LocalChatModel" PlaceholderText="{DynamicResource Ui.ChatModelID}" AutomationProperties.Name="Chat model ID" Margin="0,8,0,8"/>
+                                <ui:TextBox x:Name="LocalVisionModel" PlaceholderText="{DynamicResource Ui.OptionalVisionModelID}" AutomationProperties.Name="Vision model ID"/>
+                                <TextBlock Text="{DynamicResource Ui.LeaveVisionBlankToDisableScreen}" TextWrapping="Wrap" Margin="0,12"/>
+                                <ui:Button x:Name="LocalTest" Content="{DynamicResource Ui.CheckLocalModels}" Click="LocalTest_Click"/>
+                                <TextBlock x:Name="LocalResult" TextWrapping="Wrap" Margin="0,8,0,0"/>
+                            </StackPanel>
+                        </ui:Card>
+                        <StackPanel x:Name="CloudPanel">
                         <!-- Connection: one grouped card, rows separated by hairlines -->
                         <ui:Card Padding="0" Margin="0,0,0,24">
                             <StackPanel>
@@ -127,12 +154,12 @@
                                         <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Margin="0,0,16,0">
-                                        <TextBlock Text="Groq API key" Style="{StaticResource SettingTitleTextStyle}"/>
-                                        <TextBlock Text="Stays on this PC, encrypted with Windows DPAPI." Style="{StaticResource SettingDescriptionTextStyle}"/>
+                                        <TextBlock Text="{DynamicResource Ui.GroqAPIKey}" Style="{StaticResource SettingTitleTextStyle}"/>
+                                        <TextBlock Text="{DynamicResource Ui.StaysOnThisPCEncryptedWith}" Style="{StaticResource SettingDescriptionTextStyle}"/>
                                     </StackPanel>
                                     <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                                         <ui:PasswordBox x:Name="ApiKeyBox" Width="220" PasswordChanged="ApiKeyBox_PasswordChanged" PlaceholderText="gsk_..."/>
-                                        <ui:Button Content="Test" Click="TestApiKey_Click" Margin="8,0,0,0"/>
+                                        <ui:Button Content="{DynamicResource Ui.Test}" Click="TestApiKey_Click" Margin="8,0,0,0"/>
                                     </StackPanel>
                                 </Grid>
                                 <Border Style="{StaticResource CardRowDividerStyle}"/>
@@ -142,8 +169,8 @@
                                         <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Margin="0,0,16,0">
-                                        <TextBlock Text="API base URL" Style="{StaticResource SettingTitleTextStyle}"/>
-                                        <TextBlock Text="Any OpenAI-compatible endpoint — Ollama, LM Studio, your own server." Style="{StaticResource SettingDescriptionTextStyle}"/>
+                                        <TextBlock Text="{DynamicResource Ui.APIBaseURL}" Style="{StaticResource SettingTitleTextStyle}"/>
+                                        <TextBlock Text="{DynamicResource Ui.AnyOpenAICompatibleEndpointOllamaLM}" Style="{StaticResource SettingDescriptionTextStyle}"/>
                                     </StackPanel>
                                     <ui:TextBox x:Name="BaseUrlBox" Grid.Column="1" Width="260" VerticalAlignment="Center"
                                                 PlaceholderText="https://api.groq.com/openai/v1"/>
@@ -152,8 +179,8 @@
                         </ui:Card>
 
                         <DockPanel Margin="0,0,0,2">
-                            <ui:TextBlock FontTypography="BodyStrong" Text="Models" VerticalAlignment="Center"/>
-                            <ui:Button x:Name="RefreshModelsButton" Content="Refresh list" Click="RefreshModels_Click"
+                            <ui:TextBlock FontTypography="BodyStrong" Text="{DynamicResource Ui.Models}" VerticalAlignment="Center"/>
+                            <ui:Button x:Name="RefreshModelsButton" Content="{DynamicResource Ui.RefreshList}" Click="RefreshModels_Click"
                                        Appearance="Transparent" HorizontalAlignment="Right" Padding="8,2">
                                 <ui:Button.Icon>
                                     <ui:SymbolIcon Symbol="ArrowClockwise24"/>
@@ -173,8 +200,8 @@
                                         <ColumnDefinition Width="270"/>
                                     </Grid.ColumnDefinitions>
                                     <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
-                                        <TextBlock Text="Transcription" Style="{StaticResource SettingTitleTextStyle}"/>
-                                        <TextBlock Text="Hears your words" Style="{StaticResource SettingDescriptionTextStyle}"/>
+                                        <TextBlock Text="{DynamicResource Ui.Transcription}" Style="{StaticResource SettingTitleTextStyle}"/>
+                                        <TextBlock Text="{DynamicResource Ui.HearsYourWords}" Style="{StaticResource SettingDescriptionTextStyle}"/>
                                     </StackPanel>
                                     <ui:AutoSuggestBox x:Name="TranscriptionModelBox" Grid.Column="1" VerticalAlignment="Center"
                                                        PlaceholderText="whisper-large-v3"
@@ -187,8 +214,8 @@
                                         <ColumnDefinition Width="270"/>
                                     </Grid.ColumnDefinitions>
                                     <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
-                                        <TextBlock Text="Cleanup" Style="{StaticResource SettingTitleTextStyle}"/>
-                                        <TextBlock Text="Writes them properly" Style="{StaticResource SettingDescriptionTextStyle}"/>
+                                        <TextBlock Text="{DynamicResource Ui.Cleanup}" Style="{StaticResource SettingTitleTextStyle}"/>
+                                        <TextBlock Text="{DynamicResource Ui.WritesThemProperly}" Style="{StaticResource SettingDescriptionTextStyle}"/>
                                     </StackPanel>
                                     <ui:AutoSuggestBox x:Name="PostProcessingModelBox" Grid.Column="1" VerticalAlignment="Center"
                                                        PlaceholderText="openai/gpt-oss-20b"
@@ -201,8 +228,8 @@
                                         <ColumnDefinition Width="270"/>
                                     </Grid.ColumnDefinitions>
                                     <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
-                                        <TextBlock Text="Cleanup fallback" Style="{StaticResource SettingTitleTextStyle}"/>
-                                        <TextBlock Text="Tried once if cleanup fails" Style="{StaticResource SettingDescriptionTextStyle}"/>
+                                        <TextBlock Text="{DynamicResource Ui.CleanupFallback}" Style="{StaticResource SettingTitleTextStyle}"/>
+                                        <TextBlock Text="{DynamicResource Ui.TriedOnceIfCleanupFails}" Style="{StaticResource SettingDescriptionTextStyle}"/>
                                     </StackPanel>
                                     <ui:AutoSuggestBox x:Name="FallbackModelBox" Grid.Column="1" VerticalAlignment="Center"
                                                        PlaceholderText="qwen/qwen3-32b"
@@ -215,8 +242,8 @@
                                         <ColumnDefinition Width="270"/>
                                     </Grid.ColumnDefinitions>
                                     <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
-                                        <TextBlock Text="Context vision" Style="{StaticResource SettingTitleTextStyle}"/>
-                                        <TextBlock Text="Reads the room while you speak" Style="{StaticResource SettingDescriptionTextStyle}"/>
+                                        <TextBlock Text="{DynamicResource Ui.ContextVision}" Style="{StaticResource SettingTitleTextStyle}"/>
+                                        <TextBlock Text="{DynamicResource Ui.ReadsTheRoomWhileYouSpeak}" Style="{StaticResource SettingDescriptionTextStyle}"/>
                                     </StackPanel>
                                     <ui:AutoSuggestBox x:Name="ContextModelBox" Grid.Column="1" VerticalAlignment="Center"
                                                        PlaceholderText="meta-llama/llama-4-scout-17b-16e-instruct"
@@ -224,18 +251,19 @@
                                 </Grid>
                             </StackPanel>
                         </ui:Card>
+                        </StackPanel>
                     </StackPanel>
                 </ScrollViewer>
 
             <ScrollViewer x:Name="PaneWriting" VerticalScrollBarVisibility="Auto" Padding="0,4,16,4">
                 <StackPanel>
                     <TextBlock Style="{StaticResource PageSubtitleTextStyle}" Margin="0,0,0,14"
-                               Text="WinFlow matches the active process locally when dictation starts. No screenshots, window titles or browser tabs are needed. Privacy exclusions always win."/>
+                               Text="{DynamicResource Ui.WinFlowMatchesTheActiveProcessLocally}"/>
                     <ui:CardControl Margin="0,0,0,8">
                         <ui:CardControl.Header>
                             <StackPanel>
-                                <TextBlock Text="Adapt writing to each app" Style="{StaticResource SettingTitleTextStyle}"/>
-                                <TextBlock Text="Adds a writing preference and shows the last detected process here until exit. Snippets and selection edits keep their own rules." Style="{StaticResource SettingDescriptionTextStyle}"/>
+                                <TextBlock Text="{DynamicResource Ui.AdaptWritingToEachApp}" Style="{StaticResource SettingTitleTextStyle}"/>
+                                <TextBlock Text="{DynamicResource Ui.AddsAWritingPreferenceAndShows}" Style="{StaticResource SettingDescriptionTextStyle}"/>
                             </StackPanel>
                         </ui:CardControl.Header>
                         <ui:ToggleSwitch x:Name="AdaptStyleBox" AutomationProperties.Name="Adapt writing to each app"/>
@@ -243,16 +271,25 @@
                     <ui:CardControl Margin="0,0,0,12">
                         <ui:CardControl.Header>
                             <StackPanel>
-                                <TextBlock Text="Save app usage in History" Style="{StaticResource SettingTitleTextStyle}"/>
-                                <TextBlock Text="Save the matched app, style, outcome, timing and cleanup model usage locally. Unlisted apps count as Other. Turning this off stops new entries. Clear existing data in Privacy." Style="{StaticResource SettingDescriptionTextStyle}"/>
+                                <TextBlock Text="{DynamicResource Ui.SaveAppUsageInHistory}" Style="{StaticResource SettingTitleTextStyle}"/>
+                                <TextBlock Text="{DynamicResource Ui.SaveTheMatchedAppStyleOutcome}" Style="{StaticResource SettingDescriptionTextStyle}"/>
                             </StackPanel>
                         </ui:CardControl.Header>
                         <ui:ToggleSwitch x:Name="SaveUsageBox" AutomationProperties.Name="Save app usage in History"/>
                     </ui:CardControl>
+                    <ui:CardControl Margin="0,0,0,12">
+                        <ui:CardControl.Header>
+                            <StackPanel>
+                                <TextBlock Text="{DynamicResource Ui.KeepDailyReportsFor365Days}" Style="{StaticResource SettingTitleTextStyle}"/>
+                                <TextBlock Text="{DynamicResource Ui.KeepTotalsByAppStyleAnd}" Style="{StaticResource SettingDescriptionTextStyle}"/>
+                            </StackPanel>
+                        </ui:CardControl.Header>
+                        <ui:ToggleSwitch x:Name="KeepReports" AutomationProperties.Name="Keep daily reports"/>
+                    </ui:CardControl>
                     <ui:Card Padding="16" Margin="0,0,0,12">
                         <StackPanel>
-                            <TextBlock Text="Writing styles" Style="{StaticResource SectionHeaderTextStyle}"/>
-                            <TextBlock Text="Enter process names separated by commas. The .exe suffix is optional. Browsers share one style across all sites." TextWrapping="Wrap" Margin="0,0,0,10"/>
+                            <TextBlock Text="{DynamicResource Ui.WritingStyles}" Style="{StaticResource SectionHeaderTextStyle}"/>
+                            <TextBlock Text="{DynamicResource Ui.EnterProcessNamesSeparatedByCommas}" TextWrapping="Wrap" Margin="0,0,0,10"/>
                             <StackPanel x:Name="StyleRows"/>
                             <Border Style="{StaticResource CardRowDividerStyle}" Margin="0,6,0,12"/>
                             <TextBlock x:Name="LastAppText" Margin="0,0,0,8" TextWrapping="Wrap"
@@ -260,15 +297,26 @@
                             <DockPanel>
                                 <TextBlock x:Name="MatchResult" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="12,0,0,0"
                                            FontWeight="SemiBold" Foreground="{DynamicResource FlowAccentBrush}"/>
-                                <ui:TextBox x:Name="TestProcess" PlaceholderText="Preview a rule, e.g. Code.exe"
+                                <ui:TextBox x:Name="TestProcess" PlaceholderText="{DynamicResource Ui.PreviewARuleEGCode}"
                                             AutomationProperties.Name="Preview a process name" TextChanged="PreviewRule_Changed"/>
                             </DockPanel>
                         </StackPanel>
                     </ui:Card>
+                    <ui:Card Padding="16" Margin="0,0,0,12">
+                        <StackPanel>
+                            <TextBlock Text="{DynamicResource Ui.CloudPriceEstimatesUSD}" Style="{StaticResource SectionHeaderTextStyle}"/>
+                            <TextBlock Text="{DynamicResource Ui.UseOneSetOfRatesFor}" TextWrapping="Wrap" Margin="0,0,0,10"/>
+                            <UniformGrid Columns="3">
+                                <StackPanel Margin="0,0,8,0"><TextBlock Text="{DynamicResource Ui.AudioHour}"/><ui:TextBox x:Name="PriceAudio" AutomationProperties.Name="Audio per hour"/></StackPanel>
+                                <StackPanel Margin="0,0,8,0"><TextBlock Text="{DynamicResource Ui.Input1MTokens}"/><ui:TextBox x:Name="PriceInput" AutomationProperties.Name="Input per million"/></StackPanel>
+                                <StackPanel><TextBlock Text="{DynamicResource Ui.Output1MTokens}"/><ui:TextBox x:Name="PriceOutput" AutomationProperties.Name="Output per million"/></StackPanel>
+                            </UniformGrid>
+                        </StackPanel>
+                    </ui:Card>
                     <ui:Card Padding="16">
                         <StackPanel>
-                            <TextBlock Text="Recent app usage" Style="{StaticResource SectionHeaderTextStyle}"/>
-                            <TextBlock Text="Top five apps from retained History, up to 200 entries. Counts reflect initial attempts, excluding retries." TextWrapping="Wrap" Margin="0,0,0,10"/>
+                            <TextBlock Text="{DynamicResource Ui.RecentAppUsage}" Style="{StaticResource SectionHeaderTextStyle}"/>
+                            <TextBlock Text="{DynamicResource Ui.TopFiveAppsFromRetainedHistory}" TextWrapping="Wrap" Margin="0,0,0,10"/>
                             <TextBlock x:Name="AppUsageSummary" TextWrapping="Wrap" LineHeight="24"/>
                         </StackPanel>
                     </ui:Card>
@@ -277,7 +325,7 @@
 <ScrollViewer x:Name="PanePrivacy" VerticalScrollBarVisibility="Auto" Padding="0,4,16,4">
                     <StackPanel HorizontalAlignment="Stretch">
                         <TextBlock Style="{StaticResource PageSubtitleTextStyle}" Margin="0,0,0,20"
-                                      Text="Your configured providers process dictation and meeting audio, transcripts, vocabulary and AI requests. Provider retention policies apply."/>
+                                      Text="{DynamicResource Ui.YourConfiguredProvidersProcessDictationAnd}"/>
 
                         <ui:CardControl Margin="0,0,0,8">
                             <ui:CardControl.Icon>
@@ -285,8 +333,8 @@
                             </ui:CardControl.Icon>
                             <ui:CardControl.Header>
                                 <StackPanel>
-                                    <TextBlock Text="Understand my screen" Style="{StaticResource SettingTitleTextStyle}"/>
-                                    <TextBlock Text="Allow screenshots, app names, window titles and selected text to be sent to your AI provider during dictation. Required for editing a selection." Style="{StaticResource SettingDescriptionTextStyle}"/>
+                                    <TextBlock Text="{DynamicResource Ui.UnderstandMyScreen}" Style="{StaticResource SettingTitleTextStyle}"/>
+                                    <TextBlock Text="{DynamicResource Ui.AllowScreenshotsAppNamesWindowTitles}" Style="{StaticResource SettingDescriptionTextStyle}"/>
                                 </StackPanel>
                             </ui:CardControl.Header>
                             <ui:ToggleSwitch x:Name="ContextCaptureCheckBox" IsChecked="False"/>
@@ -298,8 +346,8 @@
                             </ui:CardControl.Icon>
                             <ui:CardControl.Header>
                                 <StackPanel>
-                                    <TextBlock Text="Protect my clipboard" Style="{StaticResource SettingTitleTextStyle}"/>
-                                    <TextBlock Text="Restore supported formats after pasting unless you copy something else. Some formats cannot be restored." Style="{StaticResource SettingDescriptionTextStyle}"/>
+                                    <TextBlock Text="{DynamicResource Ui.ProtectMyClipboard}" Style="{StaticResource SettingTitleTextStyle}"/>
+                                    <TextBlock Text="{DynamicResource Ui.RestoreSupportedFormatsAfterPastingUnless}" Style="{StaticResource SettingDescriptionTextStyle}"/>
                                 </StackPanel>
                             </ui:CardControl.Header>
                             <ui:ToggleSwitch x:Name="PreserveClipboardCheckBox" IsChecked="True"/>
@@ -307,30 +355,30 @@
 
                         <ui:Card Padding="16" Margin="0,8,0,0">
                             <StackPanel>
-                                <TextBlock Text="Exclude apps from screen context, styles and app usage" FontWeight="Medium"/>
-                                <TextBlock Text="Comma-separated process names. Dictation audio and transcripts are still processed." TextWrapping="Wrap" Margin="0,4,0,8"/>
+                                <TextBlock Text="{DynamicResource Ui.ExcludeAppsFromScreenContextStyles}" FontWeight="Medium"/>
+                                <TextBlock Text="{DynamicResource Ui.CommaSeparatedProcessNamesDictationAudio}" TextWrapping="Wrap" Margin="0,4,0,8"/>
                                 <TextBox x:Name="ExclusionsBox" TextChanged="PreviewRule_Changed" TextWrapping="Wrap" MinHeight="34"/>
                             </StackPanel>
                         </ui:Card>
                         <ui:Card Padding="16" Margin="0,8,0,0">
                             <StackPanel>
-                                <TextBlock Text="Dictation history" FontWeight="Medium"/>
-                                <TextBlock Text="Keep up to 200 entries. Older entries are removed when the limit changes and at startup. Usage totals remain. Failed recordings are cleaned up at startup after 7 days." TextWrapping="Wrap" Margin="0,4,0,8"/>
+                                <TextBlock Text="{DynamicResource Ui.DictationHistory}" FontWeight="Medium"/>
+                                <TextBlock Text="{DynamicResource Ui.KeepUpTo200EntriesOlder}" TextWrapping="Wrap" Margin="0,4,0,8"/>
                                 <ComboBox x:Name="RetentionBox" HorizontalAlignment="Left" MinWidth="190">
-                                    <ComboBoxItem Content="No age limit"/>
-                                    <ComboBoxItem Content="7 days"/>
-                                    <ComboBoxItem Content="30 days"/>
-                                    <ComboBoxItem Content="90 days"/>
+                                    <ComboBoxItem Content="{DynamicResource Ui.NoAgeLimit}"/>
+                                    <ComboBoxItem Content="{DynamicResource Ui.7Days}"/>
+                                    <ComboBoxItem Content="{DynamicResource Ui.30Days}"/>
+                                    <ComboBoxItem Content="{DynamicResource Ui.90Days}"/>
                                 </ComboBox>
-                                <ui:Button Content="Clear dictation data…" Click="ClearDictations_Click" Margin="0,12,0,0"/>
+                                <ui:Button Content="{DynamicResource Ui.ClearDictationData}" Click="ClearDictations_Click" Margin="0,12,0,0"/>
                             </StackPanel>
                         </ui:Card>
                         <ui:Card Padding="16" Margin="0,8,0,0">
                             <StackPanel>
-                                <TextBlock Text="Local files on this PC" FontWeight="Medium" Margin="0,0,0,6"/>
+                                <TextBlock Text="{DynamicResource Ui.LocalFilesOnThisPC}" FontWeight="Medium" Margin="0,0,0,6"/>
                                 <TextBlock FontSize="12" TextWrapping="Wrap" LineHeight="20"
                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                                           Text="• Your API key (encrypted with Windows DPAPI)&#10;• Dictation history and word counts&#10;• Meeting notes and transcripts&#10;&#10;Clearing dictation data does not remove meeting notes or provider records. Delete meetings individually in Notes."/>
+                                           Text="{DynamicResource Ui.YourAPIKeyEncryptedWithWindows}"/>
                             </StackPanel>
                         </ui:Card>
                     </StackPanel>

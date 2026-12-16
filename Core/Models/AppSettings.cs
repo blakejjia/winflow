@@ -2,6 +2,26 @@ namespace WinFlow.Core.Models;
 
 public class AppSettings
 {
+    public LocalModels Local { get; set; } = new();
+    public bool KeepDailyReports { get; set; }
+    public bool ChineseInterface { get; set; }
+    public UsagePrices Prices { get; set; } = new();
+
+    // Never mutate the cloud profile or reuse its credentials for local inference.
+    public AppSettings ForInference()
+    {
+        if (!Local.Enabled) return this;
+        if (!Local.Valid()) throw new InvalidOperationException("Check local models and loopback addresses in AI settings.");
+        var copy = (AppSettings)MemberwiseClone();
+        copy.GroqApiKey = copy.TranscriptionApiKey = "";
+        copy.ApiBaseUrl = Local.ChatUrl;
+        copy.TranscriptionApiUrl = Local.SpeechUrl;
+        copy.TranscriptionModel = Local.SpeechModel;
+        copy.PostProcessingModel = copy.PostProcessingFallbackModel = Local.ChatModel;
+        copy.ContextModel = Local.VisionModel;
+        return copy;
+    }
+
     public string GroqApiKey { get; set; } = string.Empty;
     public string ApiBaseUrl { get; set; } = "https://api.groq.com/openai/v1";
     public string TranscriptionApiUrl { get; set; } = string.Empty;

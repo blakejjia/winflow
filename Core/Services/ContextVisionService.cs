@@ -29,9 +29,10 @@ public class ContextVisionService : IContextVisionService
         string windowTitle,
         CancellationToken ct = default)
     {
-        var settings = _settingsProvider.Current;
+        var settings = _settingsProvider.Current.ForInference();
+        if (settings.Local.Enabled && string.IsNullOrWhiteSpace(settings.ContextModel)) return string.Empty;
         var fallbackSummary = $"User is working in {appName} - {windowTitle}.";
-        if (string.IsNullOrWhiteSpace(settings.GroqApiKey))
+        if (!settings.Local.Enabled && string.IsNullOrWhiteSpace(settings.GroqApiKey))
             return fallbackSummary;
 
         var baseUrl = settings.ApiBaseUrl.TrimEnd('/');
@@ -71,7 +72,7 @@ public class ContextVisionService : IContextVisionService
         try
         {
             using var request = new HttpRequestMessage(HttpMethod.Post, endpoint);
-            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", settings.GroqApiKey);
+            if (!string.IsNullOrWhiteSpace(settings.GroqApiKey)) request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", settings.GroqApiKey);
             request.Content = new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json");
 
             using var response = await _httpClient.SendAsync(request, ct);

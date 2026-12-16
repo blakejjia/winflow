@@ -96,7 +96,7 @@ public partial class App : System.Windows.Application
         // Composition root: one pipeline for the whole app lifetime, independent of any window.
         // The settings provider is shared by AppState and every API service, so saving
         // settings takes effect immediately with no stale second instance.
-        _httpClient = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
+        _httpClient = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(90) };
         var settingsService = new LocalSettingsService();
         var settingsProvider = new SettingsProvider();
         var historyStore = new LocalHistoryStore();

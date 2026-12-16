@@ -33,9 +33,9 @@ public class PostProcessingService : IPostProcessingService
         if (string.IsNullOrWhiteSpace(rawTranscript))
             return string.Empty;
 
-        var settings = _settingsProvider.Current;
+        var settings = _settingsProvider.Current.ForInference();
         var apiKey = settings.GroqApiKey;
-        if (string.IsNullOrWhiteSpace(apiKey))
+        if (!settings.Local.Enabled && string.IsNullOrWhiteSpace(apiKey))
             return rawTranscript;
 
         var baseUrl = settings.ApiBaseUrl.TrimEnd('/');
@@ -113,7 +113,7 @@ CUSTOM_VOCABULARY: "{customVocabulary}"
         };
 
         using var request = new HttpRequestMessage(HttpMethod.Post, endpoint);
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
+        if (!string.IsNullOrWhiteSpace(apiKey)) request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
         request.Content = new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json");
 
         using var response = await _httpClient.SendAsync(request, ct);

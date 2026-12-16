@@ -151,7 +151,11 @@ public class AppState : IDisposable
         if (_historyStore != null)
         {
             await _historyStore.LoadAsync();
-            try { await _historyStore.ApplyRetentionAsync(Settings.HistoryRetentionDays); }
+            try
+            {
+                await _historyStore.ConfigureReportsAsync(Settings.KeepDailyReports);
+                await _historyStore.ApplyRetentionAsync(Settings.HistoryRetentionDays);
+            }
             catch (System.IO.IOException) { /* Retry retention on the next launch. */ }
             catch (UnauthorizedAccessException) { /* Read-only profile. */ }
             lock (_historyLock)
@@ -221,7 +225,7 @@ public class AppState : IDisposable
             // network). The snapshot task is kept separate so Stop can await just the
             // snapshot without waiting on the vision LLM.
             var snapshotTask = _contextService.CaptureContextSnapshotAsync(
-                Settings.ContextCaptureEnabled,
+                Settings.ContextCaptureEnabled && (!Settings.Local.Enabled || !string.IsNullOrWhiteSpace(Settings.Local.VisionModel)),
                 Settings.ContextScreenshotMaxDimension);
 
             lock (_stateLock)
@@ -312,7 +316,7 @@ public class AppState : IDisposable
                 {
                     item.Usage = new DictationUsage
                     {
-                        App = app, Mode = mode, Outcome = outcome,
+                        App = app, Mode = mode, Outcome = outcome, Local = Settings.Local.Enabled,
                         Words = outcome == "Completed" ? LocalHistoryStore.CountWords(item.DisplayText) : 0,
                         TranscriptionMs = transcriptionTimer.ElapsedMilliseconds,
                         CleanupMs = cleanupTimer.ElapsedTicks > 0 ? cleanupTimer.ElapsedMilliseconds : null,
@@ -353,7 +357,7 @@ public class AppState : IDisposable
                         ErrorMessage = "No transcript came back — check your API key in Settings, then retry.",
                         AudioFilePath = audioPath
                     });
-                    var missingKey = string.IsNullOrWhiteSpace(Settings.TranscriptionApiKey) && string.IsNullOrWhiteSpace(Settings.GroqApiKey);
+                    var missingKey = !Settings.Local.Enabled && string.IsNullOrWhiteSpace(Settings.TranscriptionApiKey) && string.IsNullOrWhiteSpace(Settings.GroqApiKey);
                     HandleError((missingKey ? "Add a transcription API key in Settings." : "No transcript came back.") +
                         (audioPath != null ? " Recording saved in History for retry." : " Recording could not be saved."), generation);
                     return;
@@ -392,7 +396,7 @@ public class AppState : IDisposable
                 else
                 {
                     // LLM cleanup needs a key; macros above intentionally work offline.
-                    if (string.IsNullOrWhiteSpace(Settings.GroqApiKey))
+                    if (!Settings.Local.Enabled && string.IsNullOrWhiteSpace(Settings.GroqApiKey))
                     {
                         keepAudio = true;
                         Record(new PipelineHistoryItem
@@ -645,7 +649,7 @@ public class AppState : IDisposable
             {
                 cleaned = macroPayload;
             }
-            else if (!string.IsNullOrWhiteSpace(Settings.GroqApiKey))
+            else if (Settings.Local.Enabled || !string.IsNullOrWhiteSpace(Settings.GroqApiKey))
             {
                 cleaned = await _postProcessingService.CleanupTranscriptAsync(
                     raw, "Manual retry of a saved recording.", Settings.CustomVocabulary, null, ct,
@@ -698,6 +702,7 @@ public class AppState : IDisposable
         var previousRetention = Settings.HistoryRetentionDays;
         await _settingsService.SaveSettingsAsync(settings);
         _settingsProvider.Current = settings;
+        if (_historyStore != null) await _historyStore.ConfigureReportsAsync(settings.KeepDailyReports);
         if (!settings.Writing.AdaptStyle || AppWriting.IsExcluded(_lastWritingProcess, settings.ScreenExclusions))
             _lastWritingProcess = null;
         if (_historyStore != null && previousRetention != settings.HistoryRetentionDays && settings.HistoryRetentionDays is 7 or 30 or 90)

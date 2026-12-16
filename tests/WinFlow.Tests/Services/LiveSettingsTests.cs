@@ -18,7 +18,8 @@ public class LiveSettingsTests
             LastRequest = request;
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
             {
-                Content = new StringContent("{\"text\": \"ok\"}", Encoding.UTF8, "application/json")
+                Content = new StringContent(request.RequestUri!.AbsolutePath.EndsWith("/chat/completions")
+                    ? """{"choices":[{"message":{"content":"local response"}}]}""" : "{\"text\": \"ok\"}", Encoding.UTF8, "application/json")
             });
         }
     }
@@ -39,6 +40,22 @@ public class LiveSettingsTests
 
         await service.TranscribeAsync(new byte[100]);
         Assert.Equal("new-key", handler.LastRequest!.Headers.Authorization?.Parameter);
+
+        var profile = provider.Current;
+        profile.TranscriptionApiKey = "separate-cloud-key";
+        profile.Local = new LocalModels { Enabled = true, ChatModel = "local-chat" };
+        Assert.Equal("ok", await service.TranscribeAsync(new byte[100]));
+        Assert.Equal("http://127.0.0.1:8000/v1/audio/transcriptions", handler.LastRequest!.RequestUri!.AbsoluteUri);
+        Assert.Null(handler.LastRequest.Headers.Authorization);
+        var chat = new PostProcessingService(http, provider);
+        Assert.Equal("local response", await chat.CleanupTranscriptAsync("hello", "", ""));
+        Assert.Equal("http://127.0.0.1:1234/v1/chat/completions", handler.LastRequest!.RequestUri!.AbsoluteUri);
+        Assert.Null(handler.LastRequest.Headers.Authorization);
+        profile.Local.ChatUrl = "http://localhost.example.com/v1";
+        await Assert.ThrowsAsync<InvalidOperationException>(() => chat.CleanupTranscriptAsync("hello", "", ""));
+        profile.Local.Enabled = false;
+        await service.TranscribeAsync(new byte[100]);
+        Assert.Equal("separate-cloud-key", handler.LastRequest!.Headers.Authorization?.Parameter);
     }
 
     [Fact]

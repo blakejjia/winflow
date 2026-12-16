@@ -89,13 +89,25 @@ Bring your own API key (Groq, OpenAI, Ollama, or any OpenAI-compatible endpoint)
 
 ### App writing and local usage
 
-Open **Settings → App writing**. Both options start off and work independently of screen context.
+Open **Settings → App writing**. Usage recording, long-term reports and writing preferences start off. They work independently of screen context.
 
 - **Adapt writing to each app** matches the process at the start of dictation. Configure comma-separated names for Chat, Email, Code, Document, Prompt and Notes. Names match exactly, ignoring case and an optional `.exe` suffix. The preview checks unsaved rules. After dictating, the panel shows the last eligible process name in memory to help configure new apps.
 - Normal cleanup sends a fixed style preference. This feature does not send process names, titles, screenshots or URLs. Screen context is a separate permission. Browsers have one rule for all tabs. Snippets and selection edits bypass writing preferences.
 - **Save app usage in History** adds an optional local usage record to each eligible dictation. Only configured names are saved. Other processes are grouped under **Other**. Privacy exclusions suppress both features. Audio and ordinary transcript processing still follow your provider settings.
 - The summary counts initial attempts in retained history, including failures. A manual recovery does not add a second attempt. History holds at most 200 items, subject to the retention period in Privacy. Clearing dictation data removes the associated usage records. Switching off logging stops new records.
 - Usage includes style or mode, initial outcome, successful word count, transcription and cleanup durations, and the cleanup model and token counts when returned. Missing token counts are unknown. These figures exclude vision calls, meeting notes, and manual retries and cannot establish total billing.
+
+### Insights and weekly reports
+
+1. Turn on **Settings → App writing → Save app usage in History**. Open **Insights** for a rolling seven-day report. Use the arrows for earlier periods and **Copy report** to copy a text summary, including app and model names.
+2. To keep totals after transcript removal, opt in to **Keep daily reports for 365 days**. The archive starts with available usage records. It stores daily aggregates in the local history file, separate from transcript entries. Switching it off deletes archived totals after confirmation. Clearing dictation data removes both. Without the archive, reports use up to 200 retained entries from the past year.
+3. For cost estimates, enter USD per audio hour and per million cleanup input and output tokens in **App writing**. The current rates apply across all dates and cloud models. Leave unknown prices blank. Estimates exclude local inference costs, records of unknown origin, meetings, vision, manual retries and provider billing minimums. They are not invoices.
+
+### Local inference and language
+
+- In **Settings → AI & models**, enable **Use local models**. Start your own OpenAI-compatible services and enter the two base URLs and model IDs. The speech server must accept multipart WAV uploads at `/audio/transcriptions`. The chat server must support `/chat/completions`. The two base URLs can be identical. Only localhost, 127.0.0.1 and [::1] are accepted in this mode. Local requests omit bearer credentials. Leave the local vision model blank to disable screen context.
+- **Check local models** checks model listings only. A provider can process requests even if it does not expose a catalog. WinFlow does not install model weights or control whether a local server forwards requests.
+- **Settings → General → Interface language** switches the main interface between English and Simplified Chinese independently of speech recognition. Some tray messages, diagnostics and provider responses remain in English.
 
 ### 🛡️ Privacy & Local Security First
 - **Hardware-Backed Encryption**: Sensitive API keys are protected using **Windows DPAPI** (Data Protection API).
@@ -134,7 +146,7 @@ Choose the package that suits your preference from the **[Latest Release (v1.0.0
 ### Prerequisites
 - **OS**: Windows 10 (1809+) or Windows 11 (x64)
 - **.NET Runtime**: Pre-packaged in the self-contained releases. (For building from source, install [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)).
-- **API Key**: An API key from [Groq](https://console.groq.com/) (recommended for near-instant Whisper transcription), OpenAI, or any local OpenAI-compatible endpoint (Ollama, vLLM, LM Studio).
+- Cloud inference needs a compatible provider and API key. Local inference needs running speech and chat servers as described above.
 
 ### Configuration
 1. Launch WinFlow (it will appear in your Windows System Tray).

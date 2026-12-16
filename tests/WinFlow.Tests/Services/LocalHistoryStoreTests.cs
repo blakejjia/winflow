@@ -49,6 +49,46 @@ public class LocalHistoryStoreTests : IDisposable
     }
 
     [Fact]
+    public async Task WeeklyReport_SurvivesEvictionAndReload_RespectsPrivacyAndPartialPrices()
+    {
+        var store = new LocalHistoryStore(_tempFile);
+        await store.ConfigureReportsAsync(true);
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        void Add(int age, bool local) => store.Append(new PipelineHistoryItem
+        {
+            Timestamp = DateTime.Today.AddDays(-age).AddHours(12), CleanedText = "confidential",
+            DurationSeconds = 36, LatencyMs = 300,
+            Usage = new DictationUsage { App = "Code", Mode = "Code", Local = local, Words = 1,
+                Outcome = "Completed", CleanupModel = "test", PromptTokens = 1000, CompletionTokens = 100 }
+        });
+        Add(366, false);
+        Add(8, false);
+        Add(2, false);
+        for (var i = 0; i < 200; i++) Add(0, true);
+        await store.ApplyRetentionAsync(7);
+        // Changing retention need not write if all expired raw entries were already evicted.
+        Add(9, true);
+        await store.ApplyRetentionAsync(7);
+        var check = new LocalHistoryStore(_tempFile);
+        await check.LoadAsync();
+        var data = check.GetDailyUsage();
+        Assert.Equal(203, data.Sum(r => r.Attempts));
+        var prices = new UsagePrices { SpeechHour = 1, InputMillion = 2, OutputMillion = 5 };
+        var report = new UsageReport(data, today.AddDays(-6), today, prices);
+        Assert.Equal(201, report.Completed);
+        Assert.Equal(0.0125m, report.EstimatedUsd);
+        Assert.False(report.Partial);
+        Assert.True(new UsageReport(data, report.Start, today, new UsagePrices()).Partial);
+        await check.ConfigureReportsAsync(false);
+        Assert.Equal(check.Recent.Count, check.GetDailyUsage().Sum(r => r.Attempts));
+        await check.ConfigureReportsAsync(true);
+        await check.ApplyRetentionAsync(0, clear: true);
+        await check.LoadAsync();
+        Assert.Empty(check.GetDailyUsage());
+        Assert.DoesNotContain("confidential", await File.ReadAllTextAsync(_tempFile));
+    }
+
+    [Fact]
     public async Task LegacyLatency_DoesNotAffectNewSpeechRate()
     {
         await File.WriteAllTextAsync(_tempFile, """{"Stats":{"TotalWords":5000,"TotalSpeechSeconds":40}}""");

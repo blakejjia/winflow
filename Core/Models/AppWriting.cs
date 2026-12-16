@@ -53,6 +53,7 @@ public sealed class DictationUsage
 {
     public required string App { get; init; }
     public required string Mode { get; init; }
+    public bool? Local { get; init; }
     public required string Outcome { get; init; }
     public int Words { get; init; }
     public long TranscriptionMs { get; init; }

@@ -29,12 +29,12 @@ public class TranscriptionService : ITranscriptionService
         if (wavBytes == null || wavBytes.Length == 0)
             return string.Empty;
 
-        var settings = _settingsProvider.Current;
+        var settings = _settingsProvider.Current.ForInference();
         var apiKey = !string.IsNullOrWhiteSpace(settings.TranscriptionApiKey)
             ? settings.TranscriptionApiKey
             : settings.GroqApiKey;
 
-        if (string.IsNullOrWhiteSpace(apiKey))
+        if (!settings.Local.Enabled && string.IsNullOrWhiteSpace(apiKey))
             return string.Empty;
 
         var baseUrl = !string.IsNullOrWhiteSpace(settings.TranscriptionApiUrl)
@@ -47,7 +47,7 @@ public class TranscriptionService : ITranscriptionService
             : "whisper-large-v3";
 
         using var request = new HttpRequestMessage(HttpMethod.Post, endpoint);
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
+        if (!string.IsNullOrWhiteSpace(apiKey)) request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
 
         using var content = new MultipartFormDataContent();
         var audioContent = new ByteArrayContent(wavBytes);

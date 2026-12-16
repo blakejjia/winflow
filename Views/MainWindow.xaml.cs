@@ -41,6 +41,7 @@ public partial class MainWindow : FluentWindow
     {
         InitializeComponent();
         _appState = appState;
+        ApplyLanguage();
         _httpClient = httpClient;
         _meetingRecorder = meetingRecorder;
         _notesService = notesService;
@@ -104,10 +105,10 @@ public partial class MainWindow : FluentWindow
 
     private FrameworkElement[] Pages => new FrameworkElement[]
     {
-        PageHome, PageHistory, PageSnippets, PageWords, PageNotes, PageSettings
+        PageHome, PageHistory, PageSnippets, PageWords, PageNotes, PageInsights, PageSettings
     };
 
-    private NavigationViewItem[] NavItems => new[] { NavHome, NavHistory, NavSnippets, NavWords, NavNotes, NavSettings };
+    private NavigationViewItem[] NavItems => new[] { NavHome, NavHistory, NavSnippets, NavWords, NavNotes, NavInsights, NavSettings };
 
     private void NavItem_Click(object sender, RoutedEventArgs e)
     {
@@ -134,13 +135,14 @@ public partial class MainWindow : FluentWindow
             || (tag == "Settings" && _settingsCategory != null);
         SaveButton.Visibility = editable ? Visibility.Visible : Visibility.Collapsed;
         SaveFooter.Visibility = SaveButton.Visibility;
-        SaveHintText.Text = editable ? "Changes apply after saving." : "";
+        SaveHintText.Text = editable ? T("Changes apply after saving.", "保存后生效。") : "";
 
         switch (tag)
         {
             case "Home": RefreshHome(); break;
             case "History": RefreshHistory(); break;
             case "Notes": RefreshNotesList(); break;
+            case "Insights": RefreshInsights(); break;
             case "Settings": ShowSettingsHome(); break;
         }
     }
@@ -171,7 +173,28 @@ public partial class MainWindow : FluentWindow
             RefreshHome();
             RefreshHistory();
             _settingsPanel?.RefreshAppUsage();
+            if (PageInsights.IsVisible) RefreshInsights();
         });
+    }
+
+    private string CategoryName(string tag) => tag switch
+    {
+        "General" => T("General", "常规"),
+        "System" => T("System", "系统"),
+        "Ai" => T("AI & models", "AI 与模型"),
+        "Writing" => T("App writing", "应用写作"),
+        "Privacy" => T("Privacy", "隐私"),
+        _ => tag
+    };
+
+    private void ApplyLanguage()
+    {
+        UiStrings.Apply(_appState.Settings.ChineseInterface);
+        if (_settingsCategory != null)
+        {
+            SettingsTitleCurrent.Text = CategoryName(_settingsCategory);
+            SaveHintText.Text = T("Changes apply after saving.", "保存后生效。");
+        }
     }
 
     private void RefreshHome()
@@ -179,30 +202,30 @@ public partial class MainWindow : FluentWindow
         var hour = DateTime.Now.Hour;
         GreetingText.Text = hour switch
         {
-            < 5 => "Still up.",
-            < 12 => "Good morning.",
-            < 18 => "Good afternoon.",
-            _ => "Good evening."
+            < 5 => T("Still up.", "夜深了。"),
+            < 12 => T("Good morning.", "早上好。"),
+            < 18 => T("Good afternoon.", "下午好。"),
+            _ => T("Good evening.", "晚上好。")
         };
 
         var store = _appState.HistoryStore;
         var recent = store?.Recent ?? _appState.History;
         var today = recent.Where(h => h.Timestamp.ToLocalTime().Date == DateTime.Today).ToList();
         UpdateHomePhase(_appState.Phase);
-        var settings = _appState.Settings;
+        var settings = _appState.Settings.Local.Valid() ? _appState.Settings.ForInference() : _appState.Settings;
         HandsFreeTip.Visibility = settings.DoubleTapLockEnabled ? Visibility.Visible : Visibility.Collapsed;
         var endpoint = string.IsNullOrWhiteSpace(settings.TranscriptionApiUrl) ? settings.ApiBaseUrl : settings.TranscriptionApiUrl;
         var host = Uri.TryCreate(endpoint, UriKind.Absolute, out var uri) ? uri.Host : "Check endpoint";
-        var mic = string.IsNullOrWhiteSpace(settings.SelectedMicrophoneId) ? "Default microphone" : "Selected microphone";
+        var mic = string.IsNullOrWhiteSpace(settings.SelectedMicrophoneId) ? T("Default microphone", "默认麦克风") : T("Selected microphone", "指定麦克风");
         if (IsVisible && PageHome.IsVisible)
         {
             using var recorder = new WasapiAudioRecorder();
             var devices = recorder.GetAvailableDevices().ToList();
-            if (devices.Count == 0) mic = "No microphone detected";
+            if (devices.Count == 0) mic = T("No microphone detected", "未检测到麦克风");
             else if (!string.IsNullOrWhiteSpace(settings.SelectedMicrophoneId))
-                mic = devices.FirstOrDefault(d => d.Id == settings.SelectedMicrophoneId)?.Name ?? "Selected microphone unavailable";
+                mic = devices.FirstOrDefault(d => d.Id == settings.SelectedMicrophoneId)?.Name ?? T("Selected microphone unavailable", "指定麦克风不可用");
         }
-        InputSummary.Text = $"{mic}    ·    {host}    ·    {settings.TranscriptionModel}";
+        InputSummary.Text = (settings.Local.Enabled ? T("Local · ", "本地 · ") : "") + $"{mic}    ·    {host}    ·    {settings.TranscriptionModel}";
         InputSummary.ToolTip = InputSummary.Text;
         TodayList.ItemsSource = today.Take(4);
         TodayEmpty.Visibility = today.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -211,11 +234,12 @@ public partial class MainWindow : FluentWindow
         var daily = stats == null ? today.Where(h => !h.HasError).Sum(h => LocalHistoryStore.CountWords(h.DisplayText))
             : stats.LastUsageDate == DateTime.Today ? stats.DailyWords : 0;
         StatWords.Text = daily.ToString("N0");
-        SpeedLabel.Text = stats?.UsesCharacters == true ? "Characters per minute" : "Words per minute";
+        SpeedLabel.Text = stats?.UsesCharacters == true ? T("Characters per minute", "每分钟字数") : T("Words per minute", "每分钟词数");
         StatWpm.Text = stats is { WordsPerMinute: > 0 } ? stats.WordsPerMinute.ToString() : "—";
         var minutes = stats?.EstimatedMinutesSaved ?? 0;
-        StatSaved.Text = minutes < 60 ? $"{minutes:0} min" : $"{minutes / 60:0.#} hr";
-        StatWords.ToolTip = $"{stats?.TotalWords ?? 0:N0} lifetime · {stats?.CurrentStreak ?? 0} day streak";
+        StatSaved.Text = minutes < 60 ? $"{minutes:0} {T("min", "分钟")}" : $"{minutes / 60:0.#} {T("hr", "小时")}";
+        StatWords.ToolTip = T($"{stats?.TotalWords ?? 0:N0} lifetime · {stats?.CurrentStreak ?? 0} day streak",
+            $"累计 {stats?.TotalWords ?? 0:N0} 字词 · 已连续使用 {stats?.CurrentStreak ?? 0} 天");
     }
 
     private readonly DispatcherTimer _meterTimer = new() { Interval = TimeSpan.FromMilliseconds(66) };
@@ -225,24 +249,24 @@ public partial class MainWindow : FluentWindow
         var recording = phase == PipelinePhase.Recording;
         _meterTimer.IsEnabled = recording && IsVisible && PageHome.IsVisible;
         InputMeter.Visibility = recording ? Visibility.Visible : Visibility.Collapsed;
-        var configured = !string.IsNullOrWhiteSpace(_appState.Settings.GroqApiKey);
-        HomeStatus.Content = configured ? "Microphone settings" : "Set up AI  →";
+        var configured = _appState.Settings.Local.Enabled ? _appState.Settings.Local.Valid() : !string.IsNullOrWhiteSpace(_appState.Settings.GroqApiKey);
+        HomeStatus.Content = configured ? T("Microphone settings", "麦克风设置") : T("Set up AI  →", "配置 AI →");
         HomeAction.Text = phase switch
         {
-            PipelinePhase.Recording => "Listening…",
-            PipelinePhase.Transcribing => "Transcribing…",
-            PipelinePhase.Polishing => "Polishing text…",
-            PipelinePhase.Inserting => "Pasting…",
-            PipelinePhase.Feedback => "Dictation complete",
-            PipelinePhase.Error => "Check History for details",
-            _ => configured ? "Hold CapsLock to dictate" : "Add an API key to start dictating"
+            PipelinePhase.Recording => T("Listening…", "正在听写…"),
+            PipelinePhase.Transcribing => T("Transcribing…", "正在转写…"),
+            PipelinePhase.Polishing => T("Polishing text…", "正在润色…"),
+            PipelinePhase.Inserting => T("Pasting…", "正在粘贴…"),
+            PipelinePhase.Feedback => T("Dictation complete", "听写完成"),
+            PipelinePhase.Error => T("Check History for details", "请查看历史记录"),
+            _ => configured ? T("Hold CapsLock to dictate", "按住 CapsLock 开始听写") : T("Add an API key to start dictating", "请先配置 AI 服务")
         };
     }
 
     private void HomeStatus_Click(object sender, RoutedEventArgs e)
     {
         ShowPage("Settings");
-        OpenSettingsCategory(string.IsNullOrWhiteSpace(_appState.Settings.GroqApiKey) ? "Ai" : "General");
+        OpenSettingsCategory(!_appState.Settings.Local.Enabled && string.IsNullOrWhiteSpace(_appState.Settings.GroqApiKey) ? "Ai" : "General");
     }
 
     private void ViewHistory_Click(object sender, RoutedEventArgs e)
@@ -274,8 +298,8 @@ public partial class MainWindow : FluentWindow
         }).ToList();
         HistoryList.ItemsSource = filtered;
         HistoryEmpty.Visibility = filtered.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        HistoryEmptyTitle.Text = items.Count == 0 ? "Nothing here yet." : "No matching dictations";
-        HistoryEmptyHint.Text = items.Count == 0 ? "Hold CapsLock to dictate." : "Try a different search or status.";
+        HistoryEmptyTitle.Text = items.Count == 0 ? T("Nothing here yet.", "暂无记录") : T("No matching dictations", "未找到相关听写");
+        HistoryEmptyHint.Text = items.Count == 0 ? T("Hold CapsLock to dictate.", "按住 CapsLock 开始听写。") : T("Try a different search or status.", "请尝试其他搜索词或筛选条件。");
     }
 
     private void CopyHistoryItem_Click(object sender, RoutedEventArgs e)
@@ -380,7 +404,7 @@ public partial class MainWindow : FluentWindow
             try
             {
                 _meetingRecorder.Start(_appState.Settings.SelectedMicrophoneId);
-                RecordButton.Content = "Stop";
+                RecordButton.Content = T("Stop", "停止");
                 RecordButton.Appearance = ControlAppearance.Danger;
                 SetRecordStatus("Recording 0:00");
                 _recordClock.Start();
@@ -396,7 +420,7 @@ public partial class MainWindow : FluentWindow
         _notesBusy = true;
         _recordClock.Stop();
         RecordButton.IsEnabled = false;
-        RecordButton.Content = "Working…";
+        RecordButton.Content = T("Working…", "处理中…");
         SetRecordStatus("Transcribing and writing minutes");
 
         try
@@ -424,7 +448,7 @@ public partial class MainWindow : FluentWindow
         {
             _notesBusy = false;
             RecordButton.IsEnabled = true;
-            RecordButton.Content = "Start";
+            RecordButton.Content = T("Start", "开始");
             RecordButton.Appearance = ControlAppearance.Primary;
             SetRecordStatus("");
         }
@@ -457,7 +481,7 @@ public partial class MainWindow : FluentWindow
 
         _notesBusy = true;
         RetryNoteButton.IsEnabled = false;
-        RetryNoteButton.Content = "Retrying…";
+        RetryNoteButton.Content = T("Retrying…", "正在重试…");
         try
         {
             var progress = new Progress<string>(msg => Dispatcher.BeginInvoke(() => SetRecordStatus(msg)));
@@ -474,7 +498,7 @@ public partial class MainWindow : FluentWindow
         {
             _notesBusy = false;
             RetryNoteButton.IsEnabled = true;
-            RetryNoteButton.Content = "Retry";
+            RetryNoteButton.Content = T("Retry", "重试");
             SetRecordStatus("");
         }
     }
@@ -793,15 +817,6 @@ public partial class MainWindow : FluentWindow
 
     // ---------- settings (in-navigation, breadcrumb drill-in) ----------
 
-    private static readonly (string Tag, string Label)[] SettingsCategories =
-    {
-        ("General", "General"),
-        ("System", "System"),
-        ("Ai", "AI & models"),
-        ("Writing", "App writing"),
-        ("Privacy", "Privacy")
-    };
-
     private void ShowSettingsHome()
     {
         _settingsCategory = null;
@@ -828,7 +843,7 @@ public partial class MainWindow : FluentWindow
     private void OpenSettingsCategory(string tag)
     {
         _settingsCategory = tag;
-        var label = SettingsCategories.FirstOrDefault(c => c.Tag == tag).Label ?? tag;
+        var label = CategoryName(tag);
         SettingsTitleHome.Visibility = Visibility.Collapsed;
         SettingsTitleParentLink.Visibility = Visibility.Visible;
         SettingsTitleChevron.Visibility = Visibility.Visible;
@@ -838,7 +853,7 @@ public partial class MainWindow : FluentWindow
         if (_settingsPanel == null)
         {
             _settingsPanel = new SettingsPanel(_appState, _httpClient);
-            _settingsPanel.HistoryChanged += () => { RefreshHistory(); RefreshHome(); };
+            _settingsPanel.HistoryChanged += () => { ApplyLanguage(); RefreshHistory(); RefreshHome(); RefreshInsights(); };
             SettingsDetailHost.Children.Add(_settingsPanel);
         }
         foreach (var tab in SettingTabs.Children.OfType<Wpf.Ui.Controls.Button>())
@@ -849,7 +864,7 @@ public partial class MainWindow : FluentWindow
         SettingsDetail.Visibility = Visibility.Visible;
         SaveButton.Visibility = Visibility.Visible;
         SaveFooter.Visibility = Visibility.Visible;
-        SaveHintText.Text = "Changes apply after saving.";
+        SaveHintText.Text = T("Changes apply after saving.", "保存后生效。");
         AnimatePageIn(SettingsDetailHost);
     }
 

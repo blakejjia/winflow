@@ -492,7 +492,7 @@ public partial class OverlayWindow : Window
             if ((int)elapsed.TotalSeconds != _displaySeconds)
             {
                 _displaySeconds = (int)elapsed.TotalSeconds;
-                DictationClock.Text = !_heardAudio && _displaySeconds >= 4 ? "Quiet" : $"{(int)elapsed.TotalMinutes}:{elapsed.Seconds:D2}";
+                DictationClock.Text = !_heardAudio && _displaySeconds >= 4 ? (_appState.Settings.ChineseInterface ? "无声" : "Quiet") : $"{(int)elapsed.TotalMinutes}:{elapsed.Seconds:D2}";
             }
             animating = true;
         }
@@ -699,12 +699,13 @@ public partial class OverlayWindow : Window
             }
             else _dictationTime.Stop();
             Spinner.Visibility = phase == PipelinePhase.Feedback ? Visibility.Collapsed : Visibility.Visible;
+            var chinese = _appState.Settings.ChineseInterface;
             WorkingLabel.Text = phase switch
             {
-                PipelinePhase.Polishing => "Polishing…",
-                PipelinePhase.Inserting => "Pasting…",
-                PipelinePhase.Feedback => "✓  Done",
-                _ => "Transcribing…"
+                PipelinePhase.Polishing => chinese ? "正在润色…" : "Polishing…",
+                PipelinePhase.Inserting => chinese ? "正在粘贴…" : "Pasting…",
+                PipelinePhase.Feedback => chinese ? "✓  已完成" : "✓  Done",
+                _ => chinese ? "正在转写…" : "Transcribing…"
             };
             _lastPhase = phase;
             TransitionTo(ResolveState());

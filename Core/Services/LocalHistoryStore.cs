@@ -17,6 +17,8 @@ public interface IHistoryStore
     /// <summary>Persists changes to an existing item (e.g. a manual retry recovered its text).</summary>
     void Update(PipelineHistoryItem item);
     Task LoadAsync();
+    Task ConfigureReportsAsync(bool keep);
+    IReadOnlyList<DailyUsage> GetDailyUsage();
     Task ApplyRetentionAsync(int days, bool clear = false);
 }
 
@@ -66,6 +68,43 @@ public class LocalHistoryStore : IHistoryStore
     private readonly object _gate = new();
     private List<PipelineHistoryItem> _items = new();
     private UsageStats _stats = new();
+    private Dictionary<UsageKey, DailyUsage>? _daily;
+
+    private Dictionary<UsageKey, DailyUsage> SummarizeHistory()
+    {
+        var days = new Dictionary<UsageKey, DailyUsage>();
+        foreach (var item in _items) DailyUsage.Add(days, item);
+        return days;
+    }
+
+    public IReadOnlyList<DailyUsage> GetDailyUsage()
+    {
+        lock (_gate)
+        {
+            var cutoff = DateOnly.FromDateTime(DateTime.Today).AddDays(-364);
+            return (_daily ?? SummarizeHistory()).Values.Where(r => r.Key.Day >= cutoff).ToArray();
+        }
+    }
+
+    private int PruneReports()
+    {
+        if (_daily == null) return 0;
+        var cutoff = DateOnly.FromDateTime(DateTime.Today).AddDays(-364);
+        var expired = _daily.Keys.Where(k => k.Day < cutoff).ToArray();
+        foreach (var key in expired) _daily.Remove(key);
+        return expired.Length;
+    }
+
+    public async Task ConfigureReportsAsync(bool keep)
+    {
+        lock (_gate)
+        {
+            if (keep == (_daily != null) && PruneReports() == 0) return;
+            _daily = keep ? _daily ?? SummarizeHistory() : null;
+            PruneReports();
+        }
+        await SaveAsync(reportErrors: true);
+    }
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = false };
 
     public LocalHistoryStore(string? filePath = null)
@@ -96,6 +135,7 @@ public class LocalHistoryStore : IHistoryStore
             lock (_gate)
             {
                 _items = doc.Items ?? new();
+                _daily = doc.Daily?.ToDictionary(r => r.Key);
                 _stats = doc.Stats ?? new();
                 if (_stats.LastUsageDate == default)
                 {
@@ -121,6 +161,11 @@ public class LocalHistoryStore : IHistoryStore
     {
         lock (_gate)
         {
+            if (_daily != null && item.Usage != null)
+            {
+                DailyUsage.Add(_daily, item);
+                PruneReports();
+            }
             _items.Insert(0, item);
             if (_items.Count > MaxItems) _items.RemoveRange(MaxItems, _items.Count - MaxItems);
 
@@ -199,6 +244,7 @@ public class LocalHistoryStore : IHistoryStore
             if (clear)
             {
                 _items.Clear();
+                _daily?.Clear();
                 _stats = new();
             }
             else
@@ -219,7 +265,7 @@ public class LocalHistoryStore : IHistoryStore
             string json;
             lock (_gate)
             {
-                json = JsonSerializer.Serialize(new StoredHistory { Items = _items, Stats = _stats }, JsonOptions);
+                json = JsonSerializer.Serialize(new StoredHistory { Items = _items, Stats = _stats, Daily = _daily?.Values.ToList() }, JsonOptions);
             }
             var dir = Path.GetDirectoryName(_filePath);
             if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
@@ -241,5 +287,6 @@ public class LocalHistoryStore : IHistoryStore
     {
         public List<PipelineHistoryItem>? Items { get; set; }
         public UsageStats? Stats { get; set; }
+        public List<DailyUsage>? Daily { get; set; }
     }
 }

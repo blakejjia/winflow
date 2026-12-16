@@ -1,4 +1,5 @@
 using System.Net.Http;
+using System.Globalization;
 using System.Net.Http.Headers;
 using System.Windows;
 using MessageBoxButton = System.Windows.MessageBoxButton;
@@ -38,7 +39,7 @@ public partial class SettingsPanel : System.Windows.Controls.UserControl
             var row = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
             row.Children.Add(new System.Windows.Controls.TextBlock
             {
-                Text = style.ToString(), Width = 90, VerticalAlignment = VerticalAlignment.Center,
+                Text = UiStrings.Mode(style.ToString()), Width = 90, VerticalAlignment = VerticalAlignment.Center,
                 ToolTip = AppWriting.Instruction(style)
             });
             var box = new Wpf.Ui.Controls.TextBox { TextWrapping = TextWrapping.Wrap, MinHeight = 34 };
@@ -59,18 +60,20 @@ public partial class SettingsPanel : System.Windows.Controls.UserControl
             pane.Visibility = pane.Name == $"Pane{tag}" ? Visibility.Visible : Visibility.Collapsed;
         }
         if (tag == "Writing") RefreshAppUsage();
-        if (tag == "Ai" && IsLoaded && _models.Count == 0 && !_modelsLoading)
+        if (tag == "Ai" && LocalMode.IsChecked != true && IsLoaded && _models.Count == 0 && !_modelsLoading)
             _ = RefreshModelsAsync(quiet: true);
     }
 
     private void OnPanelLoaded(object sender, RoutedEventArgs e)
     {
         LoadSettingsIntoUi();
-        if (PaneAi.Visibility == Visibility.Visible && _models.Count == 0 && !_modelsLoading)
+        if (PaneAi.Visibility == Visibility.Visible && LocalMode.IsChecked != true && _models.Count == 0 && !_modelsLoading)
         {
             _ = RefreshModelsAsync(quiet: true);
         }
     }
+
+    private string T(string en, string zh) => _appState.Settings.ChineseInterface ? zh : en;
 
     private AppWriting ReadWriting() => new()
     {
@@ -86,21 +89,25 @@ public partial class SettingsPanel : System.Windows.Controls.UserControl
         var rules = ReadWriting();
         rules.AdaptStyle = true; // Preview even before the user opts in.
         MatchResult.Text = process == null ? "" : AppWriting.IsExcluded(process, ExclusionsBox.Text)
-            ? "Excluded" : rules.Resolve(process, ExclusionsBox.Text).Style.ToString();
+            ? T("Excluded", "已排除") : UiStrings.Mode(rules.Resolve(process, ExclusionsBox.Text).Style.ToString());
     }
 
     internal void RefreshAppUsage()
     {
+        foreach (var (style, box) in _styleBoxes)
+            if (box.Parent is DockPanel row && row.Children[0] is System.Windows.Controls.TextBlock label)
+                label.Text = UiStrings.Mode(style.ToString());
         LastAppText.Text = _appState.LastWritingProcess is { } process
-            ? $"Last detected app  ·  {process}.exe"
-            : "Enable style matching and dictate in an app to see its process name here.";
+            ? T($"Last detected app  ·  {process}.exe", $"最近识别的应用  ·  {process}.exe")
+            : T("Enable style matching and dictate in an app to see its process name here.", "开启风格匹配后，在应用中听写即可查看其进程名。");
         var items = _appState.HistoryStore?.Recent ?? _appState.History;
         var rows = items.Select(i => i.Usage).OfType<DictationUsage>()
             .GroupBy(u => u.App, StringComparer.OrdinalIgnoreCase)
             .OrderByDescending(g => g.Count()).Take(5)
-            .Select(g => $"{g.Key}    ·    {g.Count(u => u.Outcome == "Completed")} of {g.Count()} completed    ·    {g.Sum(u => u.Words):N0} words");
+            .Select(g => T($"{g.Key}    ·    {g.Count(u => u.Outcome == "Completed")} of {g.Count()} completed    ·    {g.Sum(u => u.Words):N0} words",
+                $"{g.Key}    ·    成功 {g.Count(u => u.Outcome == "Completed")} / {g.Count()} 次    ·    {g.Sum(u => u.Words):N0} 字词"));
         var summary = string.Join(Environment.NewLine, rows);
-        AppUsageSummary.Text = summary.Length > 0 ? summary : "No app usage saved yet.";
+        AppUsageSummary.Text = summary.Length > 0 ? summary : T("No app usage saved yet.", "暂无应用用量记录。");
     }
 
     // ---------- load / save ----------
@@ -149,6 +156,17 @@ public partial class SettingsPanel : System.Windows.Controls.UserControl
         {
             var s = _appState.Settings;
 
+            UiLanguage.SelectedIndex = s.ChineseInterface ? 1 : 0;
+            LocalMode.IsChecked = s.Local.Enabled;
+            LocalSpeechUrl.Text = s.Local.SpeechUrl;
+            LocalSpeechModel.Text = s.Local.SpeechModel;
+            LocalChatUrl.Text = s.Local.ChatUrl;
+            LocalChatModel.Text = s.Local.ChatModel;
+            LocalVisionModel.Text = s.Local.VisionModel;
+            KeepReports.IsChecked = s.KeepDailyReports;
+            PriceAudio.Text = s.Prices.SpeechHour?.ToString(CultureInfo.InvariantCulture) ?? "";
+            PriceInput.Text = s.Prices.InputMillion?.ToString(CultureInfo.InvariantCulture) ?? "";
+            PriceOutput.Text = s.Prices.OutputMillion?.ToString(CultureInfo.InvariantCulture) ?? "";
             _currentApiKey = s.GroqApiKey;
             ApiKeyBox.Password = s.GroqApiKey;
             BaseUrlBox.Text = s.ApiBaseUrl;
@@ -186,7 +204,7 @@ public partial class SettingsPanel : System.Windows.Controls.UserControl
     private void PopulateMicrophones(string selectedId)
     {
         MicComboBox.Items.Clear();
-        MicComboBox.Items.Add(new ComboBoxItem { Content = "Default microphone", Tag = "" });
+        MicComboBox.Items.Add(new ComboBoxItem { Content = T("Default microphone", "默认麦克风"), Tag = "" });
 
         try
         {
@@ -224,8 +242,8 @@ public partial class SettingsPanel : System.Windows.Controls.UserControl
     private async void ClearDictations_Click(object sender, RoutedEventArgs e)
     {
         if (System.Windows.MessageBox.Show(Window.GetWindow(this),
-            "Permanently delete local dictation history, usage totals and pending dictation recordings? Meeting notes and settings will remain.",
-            "Clear dictation data", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+            T("Permanently delete local dictation history, daily reports, usage totals and pending dictation recordings? Meeting notes and settings will remain.", "确定永久删除本机听写历史、每日汇总、累计统计和待重试录音吗？会议笔记与设置会保留。"),
+            T("Clear dictation data", "清除听写数据"), MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
         try
         {
             await _appState.ClearDictationsAsync();
@@ -244,6 +262,26 @@ public partial class SettingsPanel : System.Windows.Controls.UserControl
         var current = _appState.Settings;
         var s = System.Text.Json.JsonSerializer.Deserialize<AppSettings>(
             System.Text.Json.JsonSerializer.Serialize(current))!;
+        s.ChineseInterface = UiLanguage.SelectedIndex == 1;
+        s.Local = ReadLocal();
+        if (s.Local.Enabled && !s.Local.Valid())
+        {
+            System.Windows.MessageBox.Show(T("Enter both model IDs and loopback base URLs (localhost, 127.0.0.1 or [::1]) in AI settings.", "请在 AI 设置中输入两个模型 ID 和本机回环地址（localhost、127.0.0.1 或 [::1]）。"));
+            return;
+        }
+        s.KeepDailyReports = KeepReports.IsChecked == true;
+        if (current.KeepDailyReports && !s.KeepDailyReports &&
+            System.Windows.MessageBox.Show(Window.GetWindow(this), T("Delete archived daily reports? Recent History will remain.", "删除归档的每日汇总吗？近期历史记录将保留。"),
+                T("Daily reports", "每日汇总"), MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+        static decimal? Price(string text) => string.IsNullOrWhiteSpace(text) ? null :
+            decimal.TryParse(text.Trim(), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var value)
+            && value <= 1_000_000 ? value : -1;
+        s.Prices = new UsagePrices { SpeechHour = Price(PriceAudio.Text), InputMillion = Price(PriceInput.Text), OutputMillion = Price(PriceOutput.Text) };
+        if (s.Prices.SpeechHour < 0 || s.Prices.InputMillion < 0 || s.Prices.OutputMillion < 0)
+        {
+            System.Windows.MessageBox.Show(T("Enter prices between 0 and 1000000, or leave them blank.", "单价须介于 0 至 1000000 之间，也可以留空。"));
+            return;
+        }
         var days = RetentionBox.SelectedIndex switch { 1 => 7, 2 => 30, 3 => 90, _ => 0 };
         if (days > 0 && (current.HistoryRetentionDays == 0 || days < current.HistoryRetentionDays) &&
             System.Windows.MessageBox.Show(Window.GetWindow(this), $"Saving will permanently delete dictation entries older than {days} days. Continue?",
@@ -258,10 +296,13 @@ public partial class SettingsPanel : System.Windows.Controls.UserControl
             System.Windows.MessageBox.Show($"Use {duplicate.Key} only once in App writing.");
             return;
         }
-        if ((!current.ContextCaptureEnabled || current.ApiBaseUrl != BaseUrlBox.Text.Trim()) && ContextCaptureCheckBox.IsChecked == true &&
+        var destination = s.Local.Enabled ? s.Local.ChatUrl : BaseUrlBox.Text.Trim();
+        var previous = current.Local.Enabled ? current.Local.ChatUrl : current.ApiBaseUrl;
+        if ((!current.ContextCaptureEnabled || previous != destination || current.Local.Enabled != s.Local.Enabled) && ContextCaptureCheckBox.IsChecked == true &&
             System.Windows.MessageBox.Show(Window.GetWindow(this),
-                $"When dictation starts, WinFlow can send a screenshot, app name, window title and selected text to {BaseUrlBox.Text.Trim()}. This may include sensitive information. Allow screen context?",
-                "Allow screen context", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
+                T($"When dictation starts, WinFlow can send a screenshot, app name, window title and selected text to {destination}. This may include sensitive information. Allow screen context?",
+                  $"听写开始时，WinFlow 可将截图、应用名称、窗口标题和选中文字发送到 {destination}，其中可能包含敏感信息。允许使用屏幕上下文吗？"),
+                T("Allow screen context", "允许使用屏幕上下文"), MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
             ContextCaptureCheckBox.IsChecked = false;
 
         s.GroqApiKey = _currentApiKey.Trim();
@@ -286,8 +327,8 @@ public partial class SettingsPanel : System.Windows.Controls.UserControl
             System.Windows.MessageBox.Show("Could not finish saving settings or updating history. " + ex.Message);
             return;
         }
-        RefreshAppUsage();
         HistoryChanged?.Invoke();
+        RefreshAppUsage();
         _appState.ApplyShortcutSettings();
 
         // Only touch the registry when the toggle actually changed, so a Save from
@@ -308,10 +349,53 @@ public partial class SettingsPanel : System.Windows.Controls.UserControl
             }
         }
 
-        ShowSnackbar("Saved", "Changes apply to your next dictation — no restart needed.", ControlAppearance.Success, SymbolRegular.CheckmarkCircle24);
+        ShowSnackbar(T("Saved", "已保存"), T("Changes apply to your next dictation — no restart needed.", "下次听写生效，无需重启。"), ControlAppearance.Success, SymbolRegular.CheckmarkCircle24);
     }
 
     // ---------- connection test ----------
+
+    private LocalModels ReadLocal() => new()
+    {
+        Enabled = LocalMode.IsChecked == true,
+        SpeechUrl = LocalSpeechUrl.Text.Trim(), SpeechModel = LocalSpeechModel.Text.Trim(),
+        ChatUrl = LocalChatUrl.Text.Trim(), ChatModel = LocalChatModel.Text.Trim(),
+        VisionModel = LocalVisionModel.Text.Trim()
+    };
+
+    private void LocalMode_Changed(object sender, RoutedEventArgs e)
+    {
+        if (LocalPanel == null || CloudPanel == null) return;
+        LocalPanel.Visibility = LocalMode.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        CloudPanel.Visibility = LocalMode.IsChecked == true ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private async void LocalTest_Click(object sender, RoutedEventArgs e)
+    {
+        var local = ReadLocal();
+        if (!local.Valid())
+        {
+            LocalResult.Text = T("Enter loopback URLs and both model IDs first.", "请先输入本机回环地址和两个模型 ID。");
+            return;
+        }
+        LocalTest.IsEnabled = false;
+        try
+        {
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(8));
+            async Task<string> Check(string url, string id)
+            {
+                var provider = new FixedSettingsProvider(new AppSettings { ApiBaseUrl = url });
+                var models = await new ModelCatalogService(_httpClient, provider).GetModelsAsync(timeout.Token);
+                return models.Count == 0 ? T("catalog unavailable", "无法获取目录") : models.Any(m => m.Id == id) ? T("listed", "已列出") : T("not listed", "未列出");
+            }
+            var speech = Check(local.SpeechUrl, local.SpeechModel);
+            var chat = Check(local.ChatUrl, local.ChatModel);
+            var speechStatus = await speech;
+            var chatStatus = await chat;
+            LocalResult.Text = T($"Speech · {speechStatus}    Chat · {chatStatus}. Only model catalogs were checked.",
+                $"转写 · {speechStatus}    聊天 · {chatStatus}。仅检查了模型目录。");
+        }
+        finally { LocalTest.IsEnabled = true; }
+    }
 
     private async void TestApiKey_Click(object sender, RoutedEventArgs e)
     {

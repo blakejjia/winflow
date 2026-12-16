@@ -45,8 +45,8 @@ public class NoteChatService : INoteChatService
         string question,
         [EnumeratorCancellation] CancellationToken ct = default)
     {
-        var settings = _settingsProvider.Current;
-        if (string.IsNullOrWhiteSpace(settings.GroqApiKey))
+        var settings = _settingsProvider.Current.ForInference();
+        if (!settings.Local.Enabled && string.IsNullOrWhiteSpace(settings.GroqApiKey))
         {
             yield return "Add an API key in Settings → AI & models to ask questions about this meeting.";
             yield break;
@@ -85,7 +85,7 @@ TRANSCRIPT:
 
         using var request = new HttpRequestMessage(HttpMethod.Post,
             $"{settings.ApiBaseUrl.TrimEnd('/')}/chat/completions");
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", settings.GroqApiKey);
+        if (!string.IsNullOrWhiteSpace(settings.GroqApiKey)) request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", settings.GroqApiKey);
         request.Content = new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json");
 
         HttpResponseMessage? response = null;
