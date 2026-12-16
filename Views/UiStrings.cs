@@ -15,6 +15,10 @@ internal static class UiStrings
     [
         ("Ui.DictatedWords", "Words dictated", "听写字词数"),
         ("Ui.Home", "Home", "首页"),
+        ("Ui.LastFive", "Last 5 days", "近 5 天"),
+        ("Ui.AllHistory", "All history", "全部历史"),
+        ("Ui.MoreHistory", "Load more", "加载更多"),
+        ("Ui.FullText", "Full text", "查看全文"),
         ("Ui.History", "History", "历史记录"),
         ("Ui.Snippets", "Snippets", "快捷短语"),
         ("Ui.Words", "Words", "词库"),

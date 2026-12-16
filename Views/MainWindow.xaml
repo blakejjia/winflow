@@ -254,6 +254,11 @@
                     </Grid.RowDefinitions>
                     <ui:TextBlock FontTypography="Title" Text="{DynamicResource Ui.History}"/>
                     <DockPanel Grid.Row="1" Margin="0,14,0,18">
+                        <ComboBox DockPanel.Dock="Right" x:Name="HistoryScope" SelectedIndex="0" MinWidth="130" Margin="10,0,0,0"
+                                  AutomationProperties.Name="{DynamicResource Ui.History}" SelectionChanged="HistoryFilter_Changed">
+                            <ComboBoxItem Content="{DynamicResource Ui.LastFive}"/>
+                            <ComboBoxItem Content="{DynamicResource Ui.AllHistory}"/>
+                        </ComboBox>
                         <ComboBox DockPanel.Dock="Right" x:Name="HistoryFilter" SelectedIndex="0" Width="154" Margin="12,0,0,0"
                                   AutomationProperties.Name="Filter dictations" SelectionChanged="HistoryFilter_Changed">
                             <ComboBoxItem Content="{DynamicResource Ui.AllDictations}"/>
@@ -263,10 +268,36 @@
                         <ui:TextBox x:Name="HistoryQuery" PlaceholderText="{DynamicResource Ui.SearchTextOrApp}"
                                     AutomationProperties.Name="Search history" TextChanged="HistoryQuery_Changed"/>
                     </DockPanel>
-                    <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
-                        <Grid MaxWidth="900" HorizontalAlignment="Stretch">
-                            <ItemsControl x:Name="HistoryList">
-                                <ItemsControl.ItemTemplate>
+                    <DockPanel Grid.Row="2">
+                        <ui:Button x:Name="MoreHistory" DockPanel.Dock="Bottom" HorizontalAlignment="Center" Margin="0,8,0,0"
+                                   Content="{DynamicResource Ui.MoreHistory}" Click="MoreHistory_Click"/>
+                        <Grid>
+                            <ListBox x:Name="HistoryList" Background="Transparent" BorderThickness="0"
+                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.CanContentScroll="True"
+                                     VirtualizingPanel.IsVirtualizingWhenGrouping="True" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
+                                     VirtualizingPanel.ScrollUnit="Pixel">
+                                <ListBox.GroupStyle>
+                                    <GroupStyle>
+                                        <GroupStyle.HeaderTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding Name, Converter={StaticResource HistoryLabels}, ConverterParameter=date}"
+                                                           Margin="4,12,0,8" FontWeight="SemiBold"/>
+                                            </DataTemplate>
+                                        </GroupStyle.HeaderTemplate>
+                                    </GroupStyle>
+                                </ListBox.GroupStyle>
+                                <ListBox.ItemContainerStyle>
+                                    <Style TargetType="ListBoxItem">
+                                        <Setter Property="Template">
+                                            <Setter.Value>
+                                                <ControlTemplate TargetType="ListBoxItem">
+                                                    <ContentPresenter/>
+                                                </ControlTemplate>
+                                            </Setter.Value>
+                                        </Setter>
+                                    </Style>
+                                </ListBox.ItemContainerStyle>
+                                <ListBox.ItemTemplate>
                                     <DataTemplate>
                                         <ui:Card Margin="0,0,0,8" Padding="16,12">
                                             <Grid>
@@ -276,9 +307,6 @@
                                                     <ColumnDefinition Width="Auto"/>
                                                 </Grid.ColumnDefinitions>
                                                 <StackPanel VerticalAlignment="Top" Margin="0,2,0,0">
-                                                    <TextBlock Text="{Binding LocalTime, Converter={StaticResource HistoryLabels}, ConverterParameter=date}"
-                                                               FontSize="12" FontWeight="Medium"
-                                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
                                                     <TextBlock Text="{Binding LocalTime, Converter={StaticResource HistoryLabels}, ConverterParameter=time}"
                                                                FontSize="12" Foreground="{DynamicResource TextFillColorTertiaryBrush}" Margin="0,1,0,0"/>
                                                 </StackPanel>
@@ -296,8 +324,23 @@
                                                             </Style>
                                                         </TextBlock.Style>
                                                     </TextBlock>
-                                                    <TextBlock Text="{Binding DisplayText}" TextWrapping="Wrap" LineHeight="21"/>
-                                                    <Expander Header="{DynamicResource Ui.OriginalTranscript}" Margin="0,10,0,0"
+                                                    <TextBlock Text="{Binding Preview}" TextWrapping="Wrap" LineHeight="21">
+                                                        <TextBlock.Style>
+                                                            <Style TargetType="TextBlock">
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding IsExpanded, ElementName=FullText}" Value="True">
+                                                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </TextBlock.Style>
+                                                    </TextBlock>
+                                                    <Expander x:Name="FullText" Header="{DynamicResource Ui.FullText}"
+                                                              IsExpanded="{Binding ShowFull, Mode=TwoWay}"
+                                                              Visibility="{Binding IsLong, Converter={StaticResource BoolToVis}}">
+                                                        <TextBlock Text="{Binding DisplayText}" TextWrapping="Wrap" LineHeight="21"/>
+                                                    </Expander>
+                                                    <Expander IsExpanded="{Binding ShowOriginal, Mode=TwoWay}" Header="{DynamicResource Ui.OriginalTranscript}" Margin="0,10,0,0"
                                                               Visibility="{Binding HasOriginal, Converter={StaticResource BoolToVis}}">
                                                         <TextBlock Text="{Binding RawTranscript}" TextWrapping="Wrap" Margin="10"/>
                                                     </Expander>
@@ -322,8 +365,8 @@
                                             </Grid>
                                         </ui:Card>
                                     </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
                             <StackPanel x:Name="HistoryEmpty" VerticalAlignment="Top" HorizontalAlignment="Center" Margin="0,80,0,0">
                                 <ui:SymbolIcon Symbol="Mic24" Style="{StaticResource EmptyStateIconStyle}"/>
                                 <TextBlock x:Name="HistoryEmptyTitle" Text="{DynamicResource Ui.NothingHereYet}" Style="{StaticResource EmptyStateTitleStyle}"/>
@@ -331,7 +374,7 @@
                                            Style="{StaticResource EmptyStateBodyStyle}"/>
                             </StackPanel>
                         </Grid>
-                    </ScrollViewer>
+                    </DockPanel>
                 </Grid>
 
                 <!-- ================= SNIPPETS ================= -->

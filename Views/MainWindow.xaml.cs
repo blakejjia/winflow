@@ -55,7 +55,11 @@ public partial class MainWindow : FluentWindow
         IsVisibleChanged += (_, _) =>
         {
             if (!IsLoaded) return;
-            if (IsVisible) RefreshHome();
+            if (IsVisible)
+            {
+                if (PageHome.Visibility == Visibility.Visible) RefreshHome();
+                if (PageHistory.Visibility == Visibility.Visible) RefreshHistory();
+            }
             else _meterTimer.Stop();
         };
         _appState.RunCompleted += OnRunCompleted;
@@ -95,7 +99,8 @@ public partial class MainWindow : FluentWindow
     private async void OnWindowLoaded(object sender, RoutedEventArgs e)
     {
         RefreshHome();
-        RefreshHistory();
+        if (PageHistory.IsVisible) RefreshHistory();
+        _historySearch.Tick += (_, _) => ResetHistory();
         LoadEditableContent();
         await _notesService.LoadAsync();
         RefreshNotesList();
@@ -140,7 +145,10 @@ public partial class MainWindow : FluentWindow
         switch (tag)
         {
             case "Home": RefreshHome(); break;
-            case "History": RefreshHistory(); break;
+            case "History":
+                if (HistoryScope.SelectedIndex == 0) ResetHistory();
+                else HistoryScope.SelectedIndex = 0;
+                break;
             case "Notes": RefreshNotesList(); break;
             case "Insights": RefreshInsights(); break;
             case "Settings": ShowSettingsHome(); break;
@@ -170,7 +178,7 @@ public partial class MainWindow : FluentWindow
     {
         Dispatcher.BeginInvoke(() =>
         {
-            RefreshHome();
+            if (PageHome.IsVisible) RefreshHome();
             RefreshHistory();
             _settingsPanel?.RefreshAppUsage();
             if (PageInsights.IsVisible) RefreshInsights();
@@ -276,27 +284,52 @@ public partial class MainWindow : FluentWindow
         NavigateToHistory();
     }
 
+    private const int PageSize = 40;
+    private int _historyLimit = PageSize;
+    private readonly DispatcherTimer _historySearch = new() { Interval = TimeSpan.FromMilliseconds(200) };
+
+    private void ResetHistory()
+    {
+        _historyLimit = PageSize;
+        RefreshHistory();
+        if (HistoryList.Items.Count > 0) HistoryList.ScrollIntoView(HistoryList.Items[0]);
+    }
+
+    private void MoreHistory_Click(object sender, RoutedEventArgs e)
+    {
+        _historyLimit += PageSize;
+        RefreshHistory();
+    }
+
     private void HistoryFilter_Changed(object sender, SelectionChangedEventArgs e)
     {
-        if (IsLoaded) RefreshHistory();
+        if (IsLoaded && PageHistory.IsVisible) ResetHistory();
     }
 
     private void HistoryQuery_Changed(object sender, TextChangedEventArgs e)
     {
-        if (IsLoaded) RefreshHistory();
+        if (!IsLoaded || !PageHistory.IsVisible) return;
+        _historySearch.Stop();
+        _historySearch.Start();
     }
 
     private void RefreshHistory()
     {
+        _historySearch.Stop();
+        if (!PageHistory.IsVisible) return;
+        var cutoff = HistoryScope.SelectedIndex == 0 ? DateTime.Today.AddDays(-4) : DateTime.MinValue;
         var items = _appState.HistoryStore?.Recent ?? _appState.History;
         var query = HistoryQuery.Text.Trim();
-        var filtered = items.Where(i => i.Matches(query) && HistoryFilter.SelectedIndex switch
+        var filtered = items.Where(i => i.LocalTime >= cutoff && i.Matches(query) && HistoryFilter.SelectedIndex switch
         {
             1 => !i.HasError,
             2 => i.HasError,
             _ => true
         }).ToList();
-        HistoryList.ItemsSource = filtered;
+        MoreHistory.Visibility = filtered.Count > _historyLimit ? Visibility.Visible : Visibility.Collapsed;
+        var view = new System.Windows.Data.ListCollectionView(filtered.Take(_historyLimit).ToList());
+        view.GroupDescriptions.Add(new System.Windows.Data.PropertyGroupDescription("LocalTime.Date"));
+        HistoryList.ItemsSource = view;
         HistoryEmpty.Visibility = filtered.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         HistoryEmptyTitle.Text = items.Count == 0 ? T("Nothing here yet.", "暂无记录") : T("No matching dictations", "未找到相关听写");
         HistoryEmptyHint.Text = items.Count == 0 ? T("Hold CapsLock to dictate.", "按住 CapsLock 开始听写。") : T("Try a different search or status.", "请尝试其他搜索词或筛选条件。");
