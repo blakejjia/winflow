@@ -56,10 +56,10 @@ public class PipelineHistoryItem
     public bool ShowOriginal { get; set; }
 
     [System.Text.Json.Serialization.JsonIgnore]
-    public bool IsLong => DisplayText.Length > 240 || DisplayText.Count(c => c == '\n') > 3;
+    public bool IsLong => DisplayText.Length > 140 || DisplayText.Count(c => c == '\n') > 3;
 
     [System.Text.Json.Serialization.JsonIgnore]
-    public string Preview => IsLong ? string.Join("\n", DisplayText[..Math.Min(DisplayText.Length, 240)].Split('\n').Take(4)) + "…" : DisplayText;
+    public string Preview => IsLong ? string.Join("\n", DisplayText[..Math.Min(DisplayText.Length, 140)].Split('\n').Take(4)) + "…" : DisplayText;
 
     /// <summary>The text shown in History: the cleaned result, or the raw transcript for failed runs.</summary>
     public string DisplayText => !string.IsNullOrWhiteSpace(CleanedText) ? CleanedText : RawTranscript;

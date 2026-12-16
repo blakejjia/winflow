@@ -124,6 +124,12 @@ public partial class MainWindow : FluentWindow
     public void ShowPage(string tag)
     {
         if (tag is "Snippets" or "Words") tag = "Personalization";
+        if (tag == "History" && PageHistory.Visibility != Visibility.Visible)
+        {
+            HistoryQuery.Clear();
+            HistoryFilter.SelectedIndex = 0;
+            HistoryScope.SelectedIndex = 0;
+        }
         _meterTimer.Stop();
         foreach (var page in Pages)
         {
@@ -133,7 +139,7 @@ public partial class MainWindow : FluentWindow
         {
             item.IsActive = Equals(item.Tag, tag);
         }
-        AnimatePageIn(Pages.First(p => p.Name == $"Page{tag}"));
+        if (tag != "Settings") AnimatePageIn(Pages.First(p => p.Name == $"Page{tag}"));
 
         bool editable = tag == "Personalization"
             || (tag == "Settings" && _settingsCategory != null);
@@ -144,10 +150,7 @@ public partial class MainWindow : FluentWindow
         switch (tag)
         {
             case "Home": RefreshHome(); break;
-            case "History":
-                if (HistoryScope.SelectedIndex == 0) ResetHistory();
-                else HistoryScope.SelectedIndex = 0;
-                break;
+            case "History": ResetHistory(); break;
             case "Notes": RefreshNotesList(); break;
             case "Insights": RefreshInsights(); break;
             case "Settings": ShowSettingsHome(); break;
@@ -156,19 +159,19 @@ public partial class MainWindow : FluentWindow
 
     public void NavigateToHistory() => ShowPage("History");
 
-    /// <summary>Quick fade + rise so page switches feel continuous, not swapped.</summary>
     private static void AnimatePageIn(FrameworkElement page)
     {
-        var transform = new System.Windows.Media.TranslateTransform(0, 8);
-        page.RenderTransform = transform;
-        page.Opacity = 0;
+        if (!SystemParameters.ClientAreaAnimation || SystemParameters.HighContrast)
+        {
+            page.BeginAnimation(OpacityProperty, null);
+            return;
+        }
 
-        var ease = new System.Windows.Media.Animation.CubicEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut };
-        var duration = TimeSpan.FromMilliseconds(180);
-        page.BeginAnimation(OpacityProperty,
-            new System.Windows.Media.Animation.DoubleAnimation(0, 1, duration) { EasingFunction = ease });
-        transform.BeginAnimation(System.Windows.Media.TranslateTransform.YProperty,
-            new System.Windows.Media.Animation.DoubleAnimation(8, 0, duration) { EasingFunction = ease });
+        page.BeginAnimation(OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(
+            0.78, 1, TimeSpan.FromMilliseconds(140))
+        {
+            FillBehavior = System.Windows.Media.Animation.FillBehavior.Stop
+        });
     }
 
     // ---------- home & history ----------
@@ -197,10 +200,10 @@ public partial class MainWindow : FluentWindow
     private void ApplyLanguage()
     {
         UiStrings.Apply(_appState.Settings.ChineseInterface);
+        if (SaveFooter.Visibility == Visibility.Visible) SaveHintText.Text = T("Changes apply after saving.", "保存后生效。");
         if (_settingsCategory != null)
         {
             SettingsTitleCurrent.Text = CategoryName(_settingsCategory);
-            SaveHintText.Text = T("Changes apply after saving.", "保存后生效。");
         }
     }
 
@@ -267,13 +270,13 @@ public partial class MainWindow : FluentWindow
 
     private void ViewHistory_Click(object sender, RoutedEventArgs e)
     {
-        HistoryFilter.SelectedIndex = 0;
-        HistoryQuery.Clear();
         NavigateToHistory();
     }
 
     private const int PageSize = 40;
     private int _historyLimit = PageSize;
+    private ObservableCollection<PipelineHistoryItem> _historyRows = new();
+    private List<PipelineHistoryItem> _matches = new();
     private readonly DispatcherTimer _historySearch = new() { Interval = TimeSpan.FromMilliseconds(200) };
 
     private void ResetHistory()
@@ -286,7 +289,14 @@ public partial class MainWindow : FluentWindow
     private void MoreHistory_Click(object sender, RoutedEventArgs e)
     {
         _historyLimit += PageSize;
-        RefreshHistory();
+        AppendHistoryPage();
+    }
+
+    private void AppendHistoryPage()
+    {
+        while (_historyRows.Count < Math.Min(_historyLimit, _matches.Count))
+            _historyRows.Add(_matches[_historyRows.Count]);
+        MoreHistory.Visibility = _matches.Count > _historyRows.Count ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void HistoryFilter_Changed(object sender, SelectionChangedEventArgs e)
@@ -308,27 +318,31 @@ public partial class MainWindow : FluentWindow
         var cutoff = HistoryScope.SelectedIndex == 0 ? DateTime.Today.AddDays(-4) : DateTime.MinValue;
         var items = _appState.HistoryStore?.Recent ?? _appState.History;
         var query = HistoryQuery.Text.Trim();
-        var filtered = items.Where(i => i.LocalTime >= cutoff && i.Matches(query) && HistoryFilter.SelectedIndex switch
+        _matches = items.Where(i => i.LocalTime >= cutoff && i.Matches(query) && HistoryFilter.SelectedIndex switch
         {
             1 => !i.HasError,
             2 => i.HasError,
             _ => true
         }).ToList();
-        MoreHistory.Visibility = filtered.Count > _historyLimit ? Visibility.Visible : Visibility.Collapsed;
-        var view = new System.Windows.Data.ListCollectionView(filtered.Take(_historyLimit).ToList());
+        _historyRows = new ObservableCollection<PipelineHistoryItem>(_matches.Take(_historyLimit));
+        var view = new System.Windows.Data.ListCollectionView(_historyRows);
         view.GroupDescriptions.Add(new System.Windows.Data.PropertyGroupDescription("LocalTime.Date"));
         HistoryList.ItemsSource = view;
-        HistoryEmpty.Visibility = filtered.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        MoreHistory.Visibility = _matches.Count > _historyRows.Count ? Visibility.Visible : Visibility.Collapsed;
+        HistoryEmpty.Visibility = _matches.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         HistoryEmptyTitle.Text = items.Count == 0 ? T("Nothing here yet.", "暂无记录") : T("No matching dictations", "未找到相关听写");
         HistoryEmptyHint.Text = items.Count == 0 ? T("Hold CapsLock to dictate.", "按住 CapsLock 开始听写。") : T("Try a different search or status.", "请尝试其他搜索词或筛选条件。");
     }
 
-    private void CopyHistoryItem_Click(object sender, RoutedEventArgs e)
+    private async void CopyHistoryItem_Click(object sender, RoutedEventArgs e)
     {
         if ((sender as FrameworkElement)?.Tag is PipelineHistoryItem item)
         {
-            TrySetClipboard(item.DisplayText);
-            ShowSnackbar("Copied", "The text is on your clipboard.", ControlAppearance.Success, SymbolRegular.Copy24);
+            if (!TrySetClipboard(item.DisplayText)) return;
+            if (sender is not Wpf.Ui.Controls.Button { Content: SymbolIcon icon } button) return;
+            icon.Symbol = SymbolRegular.Checkmark24;
+            await Task.Delay(1100);
+            if (ReferenceEquals(button.Tag, item)) icon.Symbol = SymbolRegular.Copy24;
         }
     }
 
@@ -356,10 +370,24 @@ public partial class MainWindow : FluentWindow
         }
     }
 
-    private static void TrySetClipboard(string text)
+    private bool TrySetClipboard(string text)
     {
-        try { System.Windows.Clipboard.SetText(text); }
-        catch { /* clipboard busy; not worth failing the UI over */ }
+        try
+        {
+            System.Windows.Clipboard.SetText(text);
+            return true;
+        }
+        catch (System.Runtime.InteropServices.ExternalException)
+        {
+            ShowSnackbar(T("Copy failed", "复制失败"), T("Clipboard busy. Try again.", "剪贴板被占用，请重试。"),
+                ControlAppearance.Caution, SymbolRegular.DismissCircle24);
+            return false;
+        }
+    }
+
+    private void CopyButton_DataContextChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        if (sender is Wpf.Ui.Controls.Button { Content: SymbolIcon icon }) icon.Symbol = SymbolRegular.Copy24;
     }
 
     // ---------- personalization ----------
@@ -497,7 +525,7 @@ public partial class MainWindow : FluentWindow
         // Notes arrive newest-first; keep that order inside and across groups.
         NotesList.ItemsSource = view.View;
         NotesEmpty.Visibility = all.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        NotesNoMatches.Visibility = all.Count > 0 && filtered.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        NotesNoMatches.Visibility = all.Count > 0 && _matches.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void NotesSearch_TextChanged(object sender, TextChangedEventArgs e) => RefreshNotesList();
@@ -800,7 +828,7 @@ public partial class MainWindow : FluentWindow
     private void CopyNote_Click(object sender, RoutedEventArgs e)
     {
         if (_selectedNote == null) return;
-        TrySetClipboard($"{_selectedNote.Title}\n\n{_selectedNote.Summary}\n\n---\n\n{_selectedNote.Transcript}");
+        if (!TrySetClipboard($"{_selectedNote.Title}\n\n{_selectedNote.Summary}\n\n---\n\n{_selectedNote.Transcript}")) return;
         ShowSnackbar("Copied", "Minutes and transcript are on your clipboard.", ControlAppearance.Success, SymbolRegular.Copy24);
     }
 
