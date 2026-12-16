@@ -66,6 +66,11 @@ public partial class SettingsPanel : System.Windows.Controls.UserControl
             _ => "System"
         };
 
+        if (Window.GetWindow(this) is { } window && theme != _appState.Settings.Theme)
+        {
+            if (theme == "System") SystemThemeWatcher.Watch(window);
+            else if (_appState.Settings.Theme == "System") SystemThemeWatcher.UnWatch(window);
+        }
         _appState.Settings.Theme = theme;
         ApplyTheme(theme);
     }

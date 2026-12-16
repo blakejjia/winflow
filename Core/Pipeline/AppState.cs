@@ -383,6 +383,8 @@ public class AppState : IDisposable
                         pressEnterAfter = true;
                     }
 
+                    ct.ThrowIfCancellationRequested();
+                    Phase = PipelinePhase.Polishing;
                     // LLM Cleanup
                     cleanedText = await _postProcessingService.CleanupTranscriptAsync(
                         rawTranscript,

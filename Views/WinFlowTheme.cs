@@ -40,6 +40,9 @@ internal static class WinFlowTheme
         void Set(string key, string hex) =>
             res[key] = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex));
 
+        Set("WorkspaceBrush", highContrast ? SystemColors.WindowColor.ToString() : dark ? "#181A1D" : "#F6F8FA");
+        Set("FlowAccentBrush", highContrast ? SystemColors.WindowTextColor.ToString() : dark ? "#55E4BF" : "#006C58");
+        Set("FlowTintBrush", highContrast ? SystemColors.WindowColor.ToString() : dark ? "#173B35" : "#DDF4EC");
         if (highContrast)
         {
             // System colors only: the user's contrast palette must win everywhere.
@@ -58,7 +61,7 @@ internal static class WinFlowTheme
 
         if (dark)
         {
-            res["HeroBackgroundBrush"] = Gradient("#26303E", "#1B2029");
+            res["HeroBackgroundBrush"] = Gradient("#193A35", "#1E252D");
             Set("HeroBorderBrush", "#18FFFFFF");
             Set("HeroTextBrush", "#F5FFFFFF");
             Set("HeroSecondaryTextBrush", "#B3FFFFFF");
@@ -68,10 +71,10 @@ internal static class WinFlowTheme
         }
         else
         {
-            res["HeroBackgroundBrush"] = Gradient("#E9F0FA", "#F6F9FE");
+            res["HeroBackgroundBrush"] = Gradient("#E0F5EE", "#F2F8FA");
             Set("HeroBorderBrush", "#14000000");
             Set("HeroTextBrush", "#E4000000");
-            Set("HeroSecondaryTextBrush", "#9E000000");
+            Set("HeroSecondaryTextBrush", "#455B57");
             Set("KeycapBackgroundBrush", "#FFFFFF");
             Set("KeycapBorderBrush", "#24000000");
             Set("KeycapTextBrush", "#C8000000");
@@ -80,7 +83,7 @@ internal static class WinFlowTheme
         // Accent-derived tints track the current Windows accent.
         if (res["SystemAccentColorSecondary"] is Color accent)
         {
-            res["HeroIconBadgeBackgroundBrush"] = Tint(accent, 0.22);
+            Set("HeroIconBadgeBackgroundBrush", dark ? "#29504A" : "#C0EBDD");
             res["SummaryCardBackgroundBrush"] = Tint(accent, 0.07);
             res["SummaryCardBorderBrush"] = Tint(accent, 0.22);
         }

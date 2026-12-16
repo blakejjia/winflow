@@ -13,6 +13,7 @@ public enum PipelinePhase
     Initializing,
     Recording,
     Transcribing,
+    Polishing,
     Inserting,
     Feedback,
     Error

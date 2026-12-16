@@ -17,22 +17,25 @@
          alignment), sized/animated from code. -->
     <Canvas x:Name="RootCanvas" Width="244" Height="56" Background="{x:Null}">
         <Border x:Name="PillBorder"
-                Background="#FF000000"
+                Background="#F51A2025"
                 BorderBrush="#2EFFFFFF" BorderThickness="1"
                 CornerRadius="15"
                 Width="76" Height="30"
                 Canvas.Left="84" Canvas.Top="0">
             <Grid>
-                <!-- Listening: breathing white bars -->
-                <controls:WaveformVisualizer x:Name="Waveform" Visibility="Visible"
-                                             HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                <StackPanel x:Name="ListeningPanel" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <Ellipse Width="7" Height="7" Fill="#55E4BF" Margin="0,0,8,0"/>
+                    <controls:WaveformVisualizer x:Name="Waveform" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="DictationClock" Text="0:00" Foreground="White" FontWeight="SemiBold"
+                               FontSize="12" VerticalAlignment="Center" Margin="9,0,0,0"/>
+                </StackPanel>
 
-                <!-- Transcribing: small white spinner -->
-                <Grid x:Name="TranscribingPanel" Visibility="Collapsed" Width="18" Height="18"
-                      HorizontalAlignment="Center" VerticalAlignment="Center">
+                <StackPanel x:Name="TranscribingPanel" Orientation="Horizontal" Visibility="Collapsed"
+                            HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <Grid Width="18" Height="18" x:Name="Spinner">
                     <Ellipse Width="18" Height="18" Stroke="#4DFFFFFF" StrokeThickness="2"/>
                     <Path x:Name="SpinnerArc" Width="18" Height="18"
-                          Stroke="#FFFFFFFF" StrokeThickness="2"
+                          Stroke="#55E4BF" StrokeThickness="2"
                           StrokeStartLineCap="Round" StrokeEndLineCap="Round"
                           Data="M 9,1 A 8,8 0 0 1 17,9"
                           RenderTransformOrigin="0.5,0.5">
@@ -40,7 +43,10 @@
                             <RotateTransform x:Name="SpinnerRotation"/>
                         </Path.RenderTransform>
                     </Path>
-                </Grid>
+                    </Grid>
+                    <TextBlock x:Name="WorkingLabel" Text="Transcribing…" FontSize="12" FontWeight="SemiBold"
+                               VerticalAlignment="Center" Foreground="White" Margin="9,0,0,0"/>
+                </StackPanel>
 
                 <!-- Meeting recording: same dancing-lines capsule as dictation,
                      with an elapsed-time clock added on the left. -->

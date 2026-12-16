@@ -19,10 +19,12 @@ namespace WinFlow.Views;
 /// </summary>
 public partial class OverlayWindow : Window
 {
-    private const double CapsuleWidth = 76;
-    private const double CapsuleHeight = 30;
+    private const double CapsuleWidth = 144;
+    private const double CapsuleHeight = 36;
     private const double MeetingWidth = 116;
-    private const double CircleSize = 30;
+    private readonly System.Diagnostics.Stopwatch _dictationTime = new();
+    private int _displaySeconds = -1;
+    private bool _heardAudio;
     // Idle presence: a slim horizontal bar parallel to the screen's top edge,
     // at ~25% opacity so the user always knows WinFlow is running.
     // All state changes morph/fade from wherever we are.
@@ -483,9 +485,15 @@ public partial class OverlayWindow : Window
             SpinnerRotation.Angle = _spinnerAngle;
             animating = true;
         }
-        if (Waveform.Visibility == Visibility.Visible)
+        if (ListeningPanel.Visibility == Visibility.Visible)
         {
             Waveform.Tick();
+            var elapsed = _dictationTime.Elapsed;
+            if ((int)elapsed.TotalSeconds != _displaySeconds)
+            {
+                _displaySeconds = (int)elapsed.TotalSeconds;
+                DictationClock.Text = !_heardAudio && _displaySeconds >= 4 ? "Quiet" : $"{(int)elapsed.TotalMinutes}:{elapsed.Seconds:D2}";
+            }
             animating = true;
         }
         if (MeetingPanel.Visibility == Visibility.Visible)
@@ -497,7 +505,7 @@ public partial class OverlayWindow : Window
         bool keepRunning = ShouldKeepFrameLoopRunning(
             _morphClock != null,
             _fadeClock != null,
-            Waveform.Visibility == Visibility.Visible,
+            ListeningPanel.Visibility == Visibility.Visible,
             TranscribingPanel.Visibility == Visibility.Visible,
             MeetingPanel.Visibility == Visibility.Visible);
 
@@ -643,7 +651,7 @@ public partial class OverlayWindow : Window
 
     private static readonly HudStateDef IdleDef = new(IdleWidth, IdleHeight, IdleHeight / 2, IdleAlpha, HugTop: true);
     private static readonly HudStateDef ListeningDef = new(CapsuleWidth, CapsuleHeight, CapsuleHeight / 2, 255, HugTop: true, Waveform: true);
-    private static readonly HudStateDef WorkingDef = new(CircleSize, CircleSize, CircleSize / 2, 128, HugTop: true, Spinner: true);
+    private static readonly HudStateDef WorkingDef = new(154, CapsuleHeight, CapsuleHeight / 2, 255, HugTop: true, Spinner: true);
     private static readonly HudStateDef AdvisoryDef = new(ErrorWidth, ErrorHeight, 14, 255, HugTop: false, Advisory: true);
     private static readonly HudStateDef MeetingDef = new(MeetingWidth, CapsuleHeight, CapsuleHeight / 2, 255, HugTop: true, Meeting: true);
 
@@ -674,7 +682,7 @@ public partial class OverlayWindow : Window
     {
         if (_lastPhase == PipelinePhase.Error) return HudState.Advisory;
         if (_lastPhase is PipelinePhase.Recording) return HudState.Listening;
-        if (_lastPhase is PipelinePhase.Transcribing or PipelinePhase.Inserting) return HudState.Working;
+        if (_lastPhase is PipelinePhase.Transcribing or PipelinePhase.Polishing or PipelinePhase.Inserting or PipelinePhase.Feedback) return HudState.Working;
         if (_meetingRecording) return HudState.Meeting;
         return HudState.Idle;
     }
@@ -683,6 +691,21 @@ public partial class OverlayWindow : Window
     {
         Dispatcher.BeginInvoke(() =>
         {
+            if (phase == PipelinePhase.Recording)
+            {
+                _dictationTime.Restart();
+                _displaySeconds = -1;
+                _heardAudio = false;
+            }
+            else _dictationTime.Stop();
+            Spinner.Visibility = phase == PipelinePhase.Feedback ? Visibility.Collapsed : Visibility.Visible;
+            WorkingLabel.Text = phase switch
+            {
+                PipelinePhase.Polishing => "Polishing…",
+                PipelinePhase.Inserting => "Pasting…",
+                PipelinePhase.Feedback => "✓  Done",
+                _ => "Transcribing…"
+            };
             _lastPhase = phase;
             TransitionTo(ResolveState());
         });
@@ -734,7 +757,7 @@ public partial class OverlayWindow : Window
 
     private void SetContent(bool waveform = false, bool spinner = false, bool advisory = false, bool meeting = false)
     {
-        Waveform.Visibility = waveform ? Visibility.Visible : Visibility.Collapsed;
+        ListeningPanel.Visibility = waveform ? Visibility.Visible : Visibility.Collapsed;
         TranscribingPanel.Visibility = spinner ? Visibility.Visible : Visibility.Collapsed;
         AdvisoryPanel.Visibility = advisory ? Visibility.Visible : Visibility.Collapsed;
         MeetingPanel.Visibility = meeting ? Visibility.Visible : Visibility.Collapsed;
@@ -772,6 +795,7 @@ public partial class OverlayWindow : Window
     {
         Dispatcher.BeginInvoke(() =>
         {
+            if (level > 0.02f) _heardAudio = true;
             Waveform.AudioLevel = level;
             // During a meeting the mic is live too — feed the same level so the
             // meeting pill's bars dance exactly like the dictation capsule.

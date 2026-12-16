@@ -45,9 +45,18 @@ public partial class MainWindow : FluentWindow
         _meetingRecorder = meetingRecorder;
         _notesService = notesService;
 
-        SystemThemeWatcher.Watch(this);
+        if (_appState.Settings.Theme == "System") SystemThemeWatcher.Watch(this);
+        WinFlowTheme.Apply();
         Loaded += OnWindowLoaded;
 
+        _appState.PhaseChanged += phase => Dispatcher.BeginInvoke(() => UpdateHomePhase(phase));
+        _meterTimer.Tick += (_, _) => InputMeter.Value = _appState.AudioLevel;
+        IsVisibleChanged += (_, _) =>
+        {
+            if (!IsLoaded) return;
+            if (IsVisible) RefreshHome();
+            else _meterTimer.Stop();
+        };
         _appState.RunCompleted += OnRunCompleted;
         _appState.RunFailed += OnRunCompleted;
         _notesService.NotesChanged += () => Dispatcher.BeginInvoke(RefreshNotesList);
@@ -110,6 +119,7 @@ public partial class MainWindow : FluentWindow
 
     public void ShowPage(string tag)
     {
+        _meterTimer.Stop();
         foreach (var page in Pages)
         {
             page.Visibility = page.Name == $"Page{tag}" ? Visibility.Visible : Visibility.Collapsed;
@@ -177,21 +187,94 @@ public partial class MainWindow : FluentWindow
         var store = _appState.HistoryStore;
         var recent = store?.Recent ?? _appState.History;
         var today = recent.Where(h => h.Timestamp.ToLocalTime().Date == DateTime.Today).ToList();
-        TodayList.ItemsSource = today;
+        UpdateHomePhase(_appState.Phase);
+        var settings = _appState.Settings;
+        HandsFreeTip.Visibility = settings.DoubleTapLockEnabled ? Visibility.Visible : Visibility.Collapsed;
+        var endpoint = string.IsNullOrWhiteSpace(settings.TranscriptionApiUrl) ? settings.ApiBaseUrl : settings.TranscriptionApiUrl;
+        var host = Uri.TryCreate(endpoint, UriKind.Absolute, out var uri) ? uri.Host : "Check endpoint";
+        var mic = string.IsNullOrWhiteSpace(settings.SelectedMicrophoneId) ? "Default microphone" : "Selected microphone";
+        if (IsVisible && PageHome.IsVisible)
+        {
+            using var recorder = new WasapiAudioRecorder();
+            var devices = recorder.GetAvailableDevices().ToList();
+            if (devices.Count == 0) mic = "No microphone detected";
+            else if (!string.IsNullOrWhiteSpace(settings.SelectedMicrophoneId))
+                mic = devices.FirstOrDefault(d => d.Id == settings.SelectedMicrophoneId)?.Name ?? "Selected microphone unavailable";
+        }
+        InputSummary.Text = $"{mic}    ·    {host}    ·    {settings.TranscriptionModel}";
+        InputSummary.ToolTip = InputSummary.Text;
+        TodayList.ItemsSource = today.Take(4);
         TodayEmpty.Visibility = today.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
 
         var stats = store?.Stats;
-        StatWords.Text = (stats?.TotalWords ?? 0).ToString("N0");
+        var daily = stats == null ? today.Where(h => !h.HasError).Sum(h => LocalHistoryStore.CountWords(h.DisplayText))
+            : stats.LastUsageDate == DateTime.Today ? stats.DailyWords : 0;
+        StatWords.Text = daily.ToString("N0");
         SpeedLabel.Text = stats?.UsesCharacters == true ? "Characters per minute" : "Words per minute";
         StatWpm.Text = stats is { WordsPerMinute: > 0 } ? stats.WordsPerMinute.ToString() : "—";
-        StatStreak.Text = (stats?.CurrentStreak ?? 0).ToString();
+        var minutes = stats?.EstimatedMinutesSaved ?? 0;
+        StatSaved.Text = minutes < 60 ? $"{minutes:0} min" : $"{minutes / 60:0.#} hr";
+        StatWords.ToolTip = $"{stats?.TotalWords ?? 0:N0} lifetime · {stats?.CurrentStreak ?? 0} day streak";
+    }
+
+    private readonly DispatcherTimer _meterTimer = new() { Interval = TimeSpan.FromMilliseconds(66) };
+
+    private void UpdateHomePhase(PipelinePhase phase)
+    {
+        var recording = phase == PipelinePhase.Recording;
+        _meterTimer.IsEnabled = recording && IsVisible && PageHome.IsVisible;
+        InputMeter.Visibility = recording ? Visibility.Visible : Visibility.Collapsed;
+        var configured = !string.IsNullOrWhiteSpace(_appState.Settings.GroqApiKey);
+        HomeStatus.Content = configured ? "Microphone settings" : "Set up AI  →";
+        HomeAction.Text = phase switch
+        {
+            PipelinePhase.Recording => "Listening…",
+            PipelinePhase.Transcribing => "Transcribing…",
+            PipelinePhase.Polishing => "Polishing text…",
+            PipelinePhase.Inserting => "Pasting…",
+            PipelinePhase.Feedback => "Dictation complete",
+            PipelinePhase.Error => "Check History for details",
+            _ => configured ? "Hold CapsLock to dictate" : "Add an API key to start dictating"
+        };
+    }
+
+    private void HomeStatus_Click(object sender, RoutedEventArgs e)
+    {
+        ShowPage("Settings");
+        OpenSettingsCategory(string.IsNullOrWhiteSpace(_appState.Settings.GroqApiKey) ? "Ai" : "General");
+    }
+
+    private void ViewHistory_Click(object sender, RoutedEventArgs e)
+    {
+        HistoryFilter.SelectedIndex = 0;
+        HistoryQuery.Clear();
+        NavigateToHistory();
+    }
+
+    private void HistoryFilter_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (IsLoaded) RefreshHistory();
+    }
+
+    private void HistoryQuery_Changed(object sender, TextChangedEventArgs e)
+    {
+        if (IsLoaded) RefreshHistory();
     }
 
     private void RefreshHistory()
     {
         var items = _appState.HistoryStore?.Recent ?? _appState.History;
-        HistoryList.ItemsSource = items;
-        HistoryEmpty.Visibility = items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        var query = HistoryQuery.Text.Trim();
+        var filtered = items.Where(i => i.Matches(query) && HistoryFilter.SelectedIndex switch
+        {
+            1 => !i.HasError,
+            2 => i.HasError,
+            _ => true
+        }).ToList();
+        HistoryList.ItemsSource = filtered;
+        HistoryEmpty.Visibility = filtered.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        HistoryEmptyTitle.Text = items.Count == 0 ? "Nothing here yet." : "No matching dictations";
+        HistoryEmptyHint.Text = items.Count == 0 ? "Hold CapsLock to dictate." : "Try a different search or status.";
     }
 
     private void CopyHistoryItem_Click(object sender, RoutedEventArgs e)
@@ -725,7 +808,7 @@ public partial class MainWindow : FluentWindow
         SettingsTitleChevron.Visibility = Visibility.Collapsed;
         SettingsTitleCurrent.Visibility = Visibility.Collapsed;
         SettingsHome.Visibility = Visibility.Visible;
-        SettingsDetailHost.Visibility = Visibility.Collapsed;
+        SettingsDetail.Visibility = Visibility.Collapsed;
         SaveButton.Visibility = Visibility.Collapsed;
         SaveFooter.Visibility = Visibility.Collapsed;
         SaveHintText.Text = "";
@@ -756,10 +839,12 @@ public partial class MainWindow : FluentWindow
             _settingsPanel.HistoryChanged += () => { RefreshHistory(); RefreshHome(); };
             SettingsDetailHost.Children.Add(_settingsPanel);
         }
+        foreach (var tab in SettingTabs.Children.OfType<Wpf.Ui.Controls.Button>())
+            tab.Appearance = Equals(tab.Tag, tag) ? ControlAppearance.Primary : ControlAppearance.Transparent;
         _settingsPanel.ShowPane(tag);
 
         SettingsHome.Visibility = Visibility.Collapsed;
-        SettingsDetailHost.Visibility = Visibility.Visible;
+        SettingsDetail.Visibility = Visibility.Visible;
         SaveButton.Visibility = Visibility.Visible;
         SaveFooter.Visibility = Visibility.Visible;
         SaveHintText.Text = "Changes apply after saving.";

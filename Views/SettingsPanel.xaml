@@ -7,7 +7,7 @@
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
         <Grid Grid.Row="0">
-<ScrollViewer x:Name="PaneGeneral" VerticalScrollBarVisibility="Auto" Padding="0,4,0,4">
+<ScrollViewer x:Name="PaneGeneral" VerticalScrollBarVisibility="Auto" Padding="0,4,16,4">
                     <StackPanel HorizontalAlignment="Stretch">
                         <TextBlock Style="{StaticResource PageSubtitleTextStyle}" Margin="0,0,0,20" Text="The basics: how you trigger WinFlow, what it hears, and how it looks."/>
 
@@ -68,7 +68,7 @@
                     </StackPanel>
                 </ScrollViewer>
 
-<ScrollViewer x:Name="PaneSystem" VerticalScrollBarVisibility="Auto" Padding="0,4,0,4">
+<ScrollViewer x:Name="PaneSystem" VerticalScrollBarVisibility="Auto" Padding="0,4,16,4">
                     <StackPanel HorizontalAlignment="Stretch">
                         <TextBlock Style="{StaticResource PageSubtitleTextStyle}" Margin="0,0,0,20" Text="How WinFlow behaves alongside the rest of Windows."/>
 
@@ -113,7 +113,7 @@
                     </StackPanel>
                 </ScrollViewer>
 
-<ScrollViewer x:Name="PaneAi" VerticalScrollBarVisibility="Auto" Padding="0,4,0,4">
+<ScrollViewer x:Name="PaneAi" VerticalScrollBarVisibility="Auto" Padding="0,4,16,4">
                     <StackPanel HorizontalAlignment="Stretch">
                         <TextBlock Style="{StaticResource PageSubtitleTextStyle}" Margin="0,0,0,20"
                                       Text="One connection, four jobs. Defaults are fast and cheap on Groq."/>
@@ -227,7 +227,7 @@
                     </StackPanel>
                 </ScrollViewer>
 
-<ScrollViewer x:Name="PanePrivacy" VerticalScrollBarVisibility="Auto" Padding="0,4,0,4">
+<ScrollViewer x:Name="PanePrivacy" VerticalScrollBarVisibility="Auto" Padding="0,4,16,4">
                     <StackPanel HorizontalAlignment="Stretch">
                         <TextBlock Style="{StaticResource PageSubtitleTextStyle}" Margin="0,0,0,20"
                                       Text="Your configured providers process dictation and meeting audio, transcripts, vocabulary and AI requests. Provider retention policies apply."/>

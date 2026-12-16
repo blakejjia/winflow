@@ -159,6 +159,7 @@ public class SystemTrayManager : IDisposable
         _statusText = phase switch
         {
             PipelinePhase.Recording => "WinFlow — listening…",
+            PipelinePhase.Polishing => "WinFlow — polishing text…",
             PipelinePhase.Transcribing => "WinFlow — writing it down…",
             _ => "WinFlow — hold CapsLock to speak"
         };

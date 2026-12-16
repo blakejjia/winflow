@@ -14,7 +14,7 @@
         <BooleanToVisibilityConverter x:Key="BoolToVis"/>
     </Window.Resources>
 
-    <Grid>
+    <Grid Background="{DynamicResource WorkspaceBrush}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
@@ -79,14 +79,19 @@
                 <!-- ================= HOME ================= -->
                 <ScrollViewer x:Name="PageHome" Grid.Row="0" VerticalScrollBarVisibility="Auto">
                     <StackPanel MaxWidth="900" HorizontalAlignment="Stretch" Margin="32,12,32,24">
-                        <ui:TextBlock x:Name="GreetingText" FontTypography="TitleLarge" Text="Welcome back."/>
+                        <DockPanel>
+                            <ui:Button DockPanel.Dock="Right" x:Name="HomeStatus" Background="{DynamicResource FlowTintBrush}"
+                                       Foreground="{DynamicResource FlowAccentBrush}" BorderThickness="0" Padding="14,6"
+                                       VerticalAlignment="Center" Click="HomeStatus_Click" ToolTip="Open microphone or AI settings"/>
+                            <ui:TextBlock x:Name="GreetingText" FontTypography="Title" Text="Welcome back."/>
+                        </DockPanel>
                         <TextBlock Style="{StaticResource PageSubtitleTextStyle}"
                                    Text="History is saved on this PC. Your configured providers process audio and text."/>
 
                         <!-- Hero: the one thing this app does -->
                         <Border Background="{DynamicResource HeroBackgroundBrush}"
                                 BorderBrush="{DynamicResource HeroBorderBrush}" BorderThickness="1"
-                                CornerRadius="12" Padding="24,22" Margin="0,0,0,28">
+                                CornerRadius="16" Padding="22,20,22,12" Margin="0,0,0,16">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
@@ -99,15 +104,17 @@
                                                    Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
                                 </Border>
                                 <StackPanel Grid.Column="1" Margin="18,2,0,0">
-                                    <TextBlock Text="Hold CapsLock, speak, release."
+                                    <TextBlock x:Name="HomeAction" Text="Hold CapsLock to dictate" TextWrapping="Wrap"
                                                Foreground="{DynamicResource HeroTextBrush}"
                                                FontSize="20" FontWeight="SemiBold"
                                                FontFamily="Segoe UI Variable Display, Segoe UI"/>
-                                    <TextBlock Text="Your words appear where the cursor is — cleaned up, spelled right, in your voice."
+                                    <TextBlock x:Name="InputSummary" TextTrimming="CharacterEllipsis"
                                                Foreground="{DynamicResource HeroSecondaryTextBrush}"
-                                               FontSize="13" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                                               FontSize="13" Margin="0,6,0,0"/>
+                                    <ProgressBar x:Name="InputMeter" Visibility="Collapsed" Maximum="1" Height="5"
+                                                 Foreground="{DynamicResource FlowAccentBrush}" Margin="0,12,0,0"/>
                                     <WrapPanel Margin="0,16,0,0">
-                                        <StackPanel Orientation="Horizontal" Margin="0,0,16,8">
+                                        <StackPanel x:Name="HandsFreeTip" Orientation="Horizontal" Margin="0,0,16,8">
                                             <Border Style="{StaticResource KeycapBorderStyle}">
                                                 <TextBlock Text="CapsLock ×2" Style="{StaticResource KeycapTextStyle}"/>
                                             </Border>
@@ -133,7 +140,7 @@
                             </Grid>
                         </Border>
 
-                        <!-- Lifetime stats: three tiles, one glance -->
+                        <!-- Daily count and lifetime estimates -->
                         <Grid Margin="0,0,0,28">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
@@ -147,7 +154,7 @@
                                     <StackPanel Orientation="Horizontal">
                                         <ui:SymbolIcon Symbol="TextEditStyle24" FontSize="16" VerticalAlignment="Center"
                                                        Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
-                                        <TextBlock Text="Words dictated" Style="{StaticResource StatLabelTextStyle}" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                                        <TextBlock Text="Words today" Style="{StaticResource StatLabelTextStyle}" Margin="8,0,0,0" VerticalAlignment="Center"/>
                                     </StackPanel>
                                     <TextBlock x:Name="StatWords" Text="0" Style="{StaticResource StatValueTextStyle}" Margin="0,8,0,0"/>
                                 </StackPanel>
@@ -165,16 +172,20 @@
                             <ui:Card Grid.Column="4" Padding="18,16">
                                 <StackPanel>
                                     <StackPanel Orientation="Horizontal">
-                                        <ui:SymbolIcon Symbol="Fire24" FontSize="16" VerticalAlignment="Center"
+                                        <ui:SymbolIcon Symbol="Clock24" FontSize="16" VerticalAlignment="Center"
                                                        Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
-                                        <TextBlock Text="Day streak" Style="{StaticResource StatLabelTextStyle}" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                                        <TextBlock Text="Time saved" ToolTip="Estimated typing time at 40 words per minute minus speaking time. Processing time is excluded." Style="{StaticResource StatLabelTextStyle}" Margin="8,0,0,0" VerticalAlignment="Center"/>
                                     </StackPanel>
-                                    <TextBlock x:Name="StatStreak" Text="0" Style="{StaticResource StatValueTextStyle}" Margin="0,8,0,0"/>
+                                    <TextBlock x:Name="StatSaved" Text="0" Style="{StaticResource StatValueTextStyle}" Margin="0,8,0,0"/>
                                 </StackPanel>
                             </ui:Card>
                         </Grid>
 
-                        <TextBlock Text="Today" Style="{StaticResource SectionHeaderTextStyle}"/>
+                        <DockPanel Margin="0,0,0,10">
+                            <ui:Button DockPanel.Dock="Right" Content="View history  →" Appearance="Transparent"
+                                       Foreground="{DynamicResource FlowAccentBrush}" Click="ViewHistory_Click"/>
+                            <TextBlock Text="Today" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                        </DockPanel>
                         <ItemsControl x:Name="TodayList">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
@@ -185,7 +196,7 @@
                                                 <ColumnDefinition Width="*"/>
                                                 <ColumnDefinition Width="Auto"/>
                                             </Grid.ColumnDefinitions>
-                                            <TextBlock Text="{Binding Timestamp, StringFormat={}{0:h:mm tt}, ConverterCulture=en-US}"
+                                            <TextBlock Text="{Binding LocalTime, StringFormat={}{0:h:mm tt}, ConverterCulture=en-US}"
                                                        FontSize="12" Foreground="{DynamicResource TextFillColorTertiaryBrush}"
                                                        VerticalAlignment="Top" Margin="0,2,0,0"/>
                                             <StackPanel Grid.Column="1" Margin="0,0,8,0">
@@ -219,7 +230,7 @@
                                 CornerRadius="8" Padding="24,28">
                             <StackPanel HorizontalAlignment="Center">
                                 <ui:SymbolIcon Symbol="Mic24" Style="{StaticResource EmptyStateIconStyle}"/>
-                                <TextBlock Text="Nothing dictated today yet." Style="{StaticResource EmptyStateTitleStyle}"/>
+                                <TextBlock Text="No dictations today yet." Style="{StaticResource EmptyStateTitleStyle}"/>
                                 <TextBlock Text="Hold CapsLock anywhere and say something — it will show up here."
                                            Style="{StaticResource EmptyStateBodyStyle}"/>
                             </StackPanel>
@@ -237,8 +248,16 @@
                         <RowDefinition Height="*"/>
                     </Grid.RowDefinitions>
                     <ui:TextBlock FontTypography="Title" Text="History"/>
-                    <TextBlock Grid.Row="1" Style="{StaticResource PageSubtitleTextStyle}"
-                               Text="Everything you dictated recently, kept only on this PC. Click copy to use any of it again."/>
+                    <DockPanel Grid.Row="1" Margin="0,14,0,18">
+                        <ComboBox DockPanel.Dock="Right" x:Name="HistoryFilter" SelectedIndex="0" Width="154" Margin="12,0,0,0"
+                                  AutomationProperties.Name="Filter dictations" SelectionChanged="HistoryFilter_Changed">
+                            <ComboBoxItem Content="All dictations"/>
+                            <ComboBoxItem Content="Completed"/>
+                            <ComboBoxItem Content="Needs attention"/>
+                        </ComboBox>
+                        <ui:TextBox x:Name="HistoryQuery" PlaceholderText="Search original and polished text"
+                                    AutomationProperties.Name="Search history" TextChanged="HistoryQuery_Changed"/>
+                    </DockPanel>
                     <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
                         <Grid MaxWidth="900" HorizontalAlignment="Stretch">
                             <ItemsControl x:Name="HistoryList">
@@ -252,14 +271,31 @@
                                                     <ColumnDefinition Width="Auto"/>
                                                 </Grid.ColumnDefinitions>
                                                 <StackPanel VerticalAlignment="Top" Margin="0,2,0,0">
-                                                    <TextBlock Text="{Binding Timestamp, StringFormat={}{0:MMM d}, ConverterCulture=en-US}"
+                                                    <TextBlock Text="{Binding LocalTime, StringFormat={}{0:MMM d}, ConverterCulture=en-US}"
                                                                FontSize="12" FontWeight="Medium"
                                                                Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                                    <TextBlock Text="{Binding Timestamp, StringFormat={}{0:h:mm tt}, ConverterCulture=en-US}"
+                                                    <TextBlock Text="{Binding LocalTime, StringFormat={}{0:h:mm tt}, ConverterCulture=en-US}"
                                                                FontSize="12" Foreground="{DynamicResource TextFillColorTertiaryBrush}" Margin="0,1,0,0"/>
                                                 </StackPanel>
                                                 <StackPanel Grid.Column="1" Margin="0,0,8,0">
-                                                    <TextBlock Text="{Binding DisplayText}" TextWrapping="Wrap"/>
+                                                    <TextBlock Text="{Binding StatusLabel}" FontSize="12" FontWeight="SemiBold"
+                                                               Margin="0,0,0,6">
+                                                        <TextBlock.Style>
+                                                            <Style TargetType="TextBlock">
+                                                                <Setter Property="Foreground" Value="{DynamicResource FlowAccentBrush}"/>
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding HasError}" Value="True">
+                                                                        <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}"/>
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </TextBlock.Style>
+                                                    </TextBlock>
+                                                    <TextBlock Text="{Binding DisplayText}" TextWrapping="Wrap" LineHeight="21"/>
+                                                    <Expander Header="Original transcript" Margin="0,10,0,0"
+                                                              Visibility="{Binding HasOriginal, Converter={StaticResource BoolToVis}}">
+                                                        <TextBlock Text="{Binding RawTranscript}" TextWrapping="Wrap" Margin="10"/>
+                                                    </Expander>
                                                     <TextBlock Text="{Binding ErrorMessage}" FontSize="12" TextWrapping="Wrap"
                                                                Foreground="{DynamicResource SystemFillColorCriticalBrush}"
                                                                Visibility="{Binding HasError, Converter={StaticResource BoolToVis}}"
@@ -285,8 +321,8 @@
                             </ItemsControl>
                             <StackPanel x:Name="HistoryEmpty" VerticalAlignment="Top" HorizontalAlignment="Center" Margin="0,80,0,0">
                                 <ui:SymbolIcon Symbol="Mic24" Style="{StaticResource EmptyStateIconStyle}"/>
-                                <TextBlock Text="Nothing here yet." Style="{StaticResource EmptyStateTitleStyle}"/>
-                                <TextBlock Text="Hold CapsLock and say something — it will show up here."
+                                <TextBlock x:Name="HistoryEmptyTitle" Text="Nothing here yet." Style="{StaticResource EmptyStateTitleStyle}"/>
+                                <TextBlock x:Name="HistoryEmptyHint" Text="Hold CapsLock and say something — it will show up here."
                                            Style="{StaticResource EmptyStateBodyStyle}"/>
                             </StackPanel>
                         </Grid>
@@ -746,7 +782,7 @@
                     <ScrollViewer x:Name="SettingsHome" Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="0,4,0,4">
                         <StackPanel HorizontalAlignment="Stretch">
                             <TextBlock Style="{StaticResource PageSubtitleTextStyle}" Margin="0,0,0,20"
-                                       Text="Tune WinFlow to the way you work. Saved changes apply immediately — no restart needed."/>
+                                       Text="Choose a category. Save changes to apply them to the next dictation."/>
                             <ui:CardAction Margin="0,0,0,8" Click="SettingsCategory_Click" Tag="General">
                                 <Grid>
                                     <Grid.ColumnDefinitions>
@@ -806,7 +842,15 @@
                     </ScrollViewer>
 
                     <!-- Drill-in pane host -->
-                    <Grid x:Name="SettingsDetailHost" Grid.Row="1" Visibility="Collapsed"/>
+                    <DockPanel x:Name="SettingsDetail" Grid.Row="1" Visibility="Collapsed">
+                        <StackPanel Orientation="Horizontal" DockPanel.Dock="Top" Margin="0,0,0,12" x:Name="SettingTabs">
+                            <ui:Button Content="General" Tag="General" Click="SettingsCategory_Click"/>
+                            <ui:Button Content="System" Tag="System" Click="SettingsCategory_Click" Margin="8,0,0,0"/>
+                            <ui:Button Content="AI &amp; models" Tag="Ai" Click="SettingsCategory_Click" Margin="8,0,0,0"/>
+                            <ui:Button Content="Privacy" Tag="Privacy" Click="SettingsCategory_Click" Margin="8,0,0,0"/>
+                        </StackPanel>
+                        <Grid x:Name="SettingsDetailHost"/>
+                    </DockPanel>
                 </Grid>
 
                 <!-- ================= FOOTER =================

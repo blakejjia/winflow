@@ -24,6 +24,9 @@ public class UsageStats
 {
     public long TotalWords { get; set; }
     public long TotalRuns { get; set; }
+    public DateTime LastUsageDate { get; set; }
+    public long DailyWords { get; set; }
+    public double EstimatedMinutesSaved => Math.Max(0, (TimedWords ?? 0) / 40d - TotalSpeechSeconds / 60);
     public double TotalSpeechSeconds { get; set; }
     public List<string> ActiveDays { get; set; } = new(); // yyyy-MM-dd, local time
 
@@ -94,6 +97,12 @@ public class LocalHistoryStore : IHistoryStore
             {
                 _items = doc.Items ?? new();
                 _stats = doc.Stats ?? new();
+                if (_stats.LastUsageDate == default)
+                {
+                    _stats.LastUsageDate = DateTime.Today;
+                    _stats.DailyWords = _items.Where(i => !i.HasError && i.LocalTime.Date == DateTime.Today)
+                        .Sum(i => CountWords(i.DisplayText));
+                }
                 // Older versions measured processing latency. Keep lifetime counts only.
                 if (_stats.TimedWords == null)
                 {
@@ -121,6 +130,13 @@ public class LocalHistoryStore : IHistoryStore
                 _stats.TotalRuns++;
                 var words = CountWords(item.CleanedText);
                 _stats.TotalWords += words;
+                var date = item.LocalTime.Date;
+                if (date > _stats.LastUsageDate)
+                {
+                    _stats.DailyWords = 0;
+                    _stats.LastUsageDate = date;
+                }
+                if (date == _stats.LastUsageDate) _stats.DailyWords += words;
                 _stats.TimedWords ??= 0;
                 if (item.DurationSeconds > 0)
                 {

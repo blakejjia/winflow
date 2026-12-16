@@ -15,6 +15,18 @@ public class LocalHistoryStoreTests : IDisposable
     }
 
     [Fact]
+    public void Search_IncludesOriginalAndPolishedText()
+    {
+        var item = new PipelineHistoryItem { RawTranscript = "um meet at five", CleanedText = "Meet at 5." };
+        Assert.True(item.HasOriginal);
+        Assert.True(item.Matches("FIVE"));
+        Assert.True(item.Matches("5."));
+        Assert.False(item.Matches("six"));
+        item.CleanedText = item.RawTranscript;
+        Assert.False(item.HasOriginal);
+    }
+
+    [Fact]
     public async Task RetentionPreservesTotals_ClearRemovesAllEvenWithPendingWrites()
     {
         var store = new LocalHistoryStore(_tempFile);
@@ -27,6 +39,8 @@ public class LocalHistoryStoreTests : IDisposable
         Assert.Equal("one two", Assert.Single(check.Recent).CleanedText);
         Assert.Equal(3, check.Stats.TotalWords);
         Assert.Equal(2, check.Stats.TotalRuns);
+        Assert.Equal(2, check.Stats.DailyWords);
+        Assert.Equal(0, check.Stats.EstimatedMinutesSaved);
         store.Append(new PipelineHistoryItem { CleanedText = "pending" });
         await store.ApplyRetentionAsync(0, clear: true);
         await check.LoadAsync();

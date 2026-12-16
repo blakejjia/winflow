@@ -143,6 +143,8 @@ public class AppStatePipelineTests
 
         Assert.Equal(PipelinePhase.Idle, appState.Phase);
 
+        var phases = new List<PipelinePhase>();
+        appState.PhaseChanged += phases.Add;
         context.Snapshot.Hwnd = new IntPtr(123);
         // 1. User holds CapsLock down
         hook.Trigger(ShortcutAction.HoldStarted);
@@ -158,6 +160,8 @@ public class AppStatePipelineTests
         await appState.WaitForIdleAsync(5000);
 
         Assert.Equal(PipelinePhase.Idle, appState.Phase);
+        Assert.Contains(PipelinePhase.Polishing, phases);
+        Assert.True(phases.IndexOf(PipelinePhase.Polishing) < phases.IndexOf(PipelinePhase.Inserting));
         Assert.Equal(new IntPtr(123), injector.Target);
         Assert.False(Assert.Single(appState.History).HasError);
         Assert.True(appState.History[0].DurationSeconds >= 0.15);

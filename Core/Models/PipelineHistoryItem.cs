@@ -13,6 +13,20 @@ public class PipelineHistoryItem
     public bool IsCommandMode { get; set; }
     public string? ErrorMessage { get; set; }
 
+    [System.Text.Json.Serialization.JsonIgnore]
+    public DateTime LocalTime => Timestamp.ToLocalTime();
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool HasOriginal => !string.IsNullOrWhiteSpace(RawTranscript) && RawTranscript != DisplayText;
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string StatusLabel => HasError ? "Needs attention" :
+        LatencyMs > 0 ? $"Completed   ·   {LatencyMs / 1000d:0.0} s processing" : "Completed";
+
+    public bool Matches(string query) =>
+        DisplayText.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+        RawTranscript.Contains(query, StringComparison.OrdinalIgnoreCase);
+
     /// <summary>Full path of the saved WAV for a failed run, kept for manual retry.</summary>
     public string? AudioFilePath { get; set; }
 
