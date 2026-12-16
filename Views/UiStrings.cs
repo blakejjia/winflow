@@ -37,7 +37,7 @@ internal static class UiStrings
         ("Ui.TimeSaved", "Time saved", "节省时间"),
         ("Ui.EstimatedTypingTimeAt40Words", "Estimated typing time at 40 words per minute minus speaking time. Processing time is excluded.", "按每分钟输入 40 个词估算，减去说话时间，不含处理时间。"),
         ("Ui.ViewHistory", "View history  →", "查看历史记录  →"),
-        ("Ui.Today", "Today", "今天"),
+        ("Ui.RecentActivity", "Recent activity", "最近听写"),
         ("Ui.RetryFromTheSavedRecording", "Retry from the saved recording", "使用保存的录音重试"),
         ("Ui.CopyThisText", "Copy this text", "复制这段文字"),
         ("Ui.NoDictationsTodayYet", "No dictations today yet.", "今天还没有听写记录。"),
@@ -199,7 +199,7 @@ public sealed class HistoryLabelConverter : System.Windows.Data.IValueConverter
     {
         if (value is DateTime time)
         {
-            var format = parameter as string == "date" ? (UiStrings.Chinese ? "M月d日" : "MMM d")
+            var format = parameter as string == "date" || (parameter as string == "recent" && time.Date != DateTime.Today) ? (UiStrings.Chinese ? "M月d日" : "MMM d")
                 : UiStrings.Chinese ? "HH:mm" : "h:mm tt";
             return time.ToString(format, System.Globalization.CultureInfo.InvariantCulture);
         }

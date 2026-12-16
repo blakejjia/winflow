@@ -3,7 +3,6 @@ using System.Windows.Media;
 using Wpf.Ui.Appearance;
 using Color = System.Windows.Media.Color;
 using ColorConverter = System.Windows.Media.ColorConverter;
-using Point = System.Windows.Point;
 using SystemColors = System.Windows.SystemColors;
 
 namespace WinFlow.Views;
@@ -40,9 +39,14 @@ internal static class WinFlowTheme
         void Set(string key, string hex) =>
             res[key] = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex));
 
-        Set("WorkspaceBrush", highContrast ? SystemColors.WindowColor.ToString() : dark ? "#181A1D" : "#F6F8FA");
-        Set("FlowAccentBrush", highContrast ? SystemColors.WindowTextColor.ToString() : dark ? "#55E4BF" : "#006C58");
-        Set("FlowTintBrush", highContrast ? SystemColors.WindowColor.ToString() : dark ? "#173B35" : "#DDF4EC");
+        Set("WorkspaceBrush", highContrast ? SystemColors.WindowColor.ToString() : dark ? "#181A1D" : "#F5F6F8");
+        Set("FlowAccentBrush", highContrast ? SystemColors.WindowTextColor.ToString() : dark ? "#55E4BF" : "#007755");
+        Set("FlowTintBrush", highContrast ? SystemColors.WindowColor.ToString() : dark ? "#173B35" : "#E8F5EF");
+        Set("CanvasBrush", highContrast ? SystemColors.WindowColor.ToString() : dark ? "#1E2024" : "#FFFFFF");
+        Set("RuleBrush", highContrast ? SystemColors.WindowTextColor.ToString() : dark ? "#383B42" : "#E6E7EB");
+        Set("TextFillColorPrimaryBrush", highContrast ? SystemColors.WindowTextColor.ToString() : dark ? "#F4F4F5" : "#18181B");
+        Set("TextFillColorSecondaryBrush", highContrast ? SystemColors.WindowTextColor.ToString() : dark ? "#D4D4D8" : "#52525B");
+        Set("TextFillColorTertiaryBrush", highContrast ? SystemColors.WindowTextColor.ToString() : dark ? "#B4B4BD" : "#686872");
         if (highContrast)
         {
             // System colors only: the user's contrast palette must win everywhere.
@@ -61,7 +65,7 @@ internal static class WinFlowTheme
 
         if (dark)
         {
-            res["HeroBackgroundBrush"] = Gradient("#193A35", "#1E252D");
+            Set("HeroBackgroundBrush", "#272B30");
             Set("HeroBorderBrush", "#18FFFFFF");
             Set("HeroTextBrush", "#F5FFFFFF");
             Set("HeroSecondaryTextBrush", "#B3FFFFFF");
@@ -71,10 +75,10 @@ internal static class WinFlowTheme
         }
         else
         {
-            res["HeroBackgroundBrush"] = Gradient("#E0F5EE", "#F2F8FA");
-            Set("HeroBorderBrush", "#14000000");
+            Set("HeroBackgroundBrush", "#F7F9F8");
+            Set("HeroBorderBrush", "#E6E7EB");
             Set("HeroTextBrush", "#E4000000");
-            Set("HeroSecondaryTextBrush", "#455B57");
+            Set("HeroSecondaryTextBrush", "#52525B");
             Set("KeycapBackgroundBrush", "#FFFFFF");
             Set("KeycapBorderBrush", "#24000000");
             Set("KeycapTextBrush", "#C8000000");
@@ -83,16 +87,11 @@ internal static class WinFlowTheme
         // Accent-derived tints track the current Windows accent.
         if (res["SystemAccentColorSecondary"] is Color accent)
         {
-            Set("HeroIconBadgeBackgroundBrush", dark ? "#29504A" : "#C0EBDD");
+            Set("HeroIconBadgeBackgroundBrush", dark ? "#29504A" : "#DCF2E9");
             res["SummaryCardBackgroundBrush"] = Tint(accent, 0.07);
             res["SummaryCardBorderBrush"] = Tint(accent, 0.22);
         }
     }
-
-    private static LinearGradientBrush Gradient(string from, string to) => new(
-        (Color)ColorConverter.ConvertFromString(from),
-        (Color)ColorConverter.ConvertFromString(to),
-        new Point(0, 0), new Point(1, 1));
 
     private static SolidColorBrush Tint(Color color, double opacity) =>
         new(color) { Opacity = opacity };

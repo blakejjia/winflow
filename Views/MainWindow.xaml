@@ -75,7 +75,7 @@
             </ui:NavigationView.FooterMenuItems>
 
             <ui:NavigationView.ContentOverlay>
-            <Grid HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+            <Grid Background="{DynamicResource CanvasBrush}" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="*"/>
                     <RowDefinition Height="Auto"/>
@@ -88,37 +88,34 @@
                             <ui:Button DockPanel.Dock="Right" x:Name="HomeStatus" Background="{DynamicResource FlowTintBrush}"
                                        Foreground="{DynamicResource FlowAccentBrush}" BorderThickness="0" Padding="14,6"
                                        VerticalAlignment="Center" Click="HomeStatus_Click" ToolTip="{DynamicResource Ui.OpenMicrophoneOrAISettings}"/>
-                            <ui:TextBlock x:Name="GreetingText" FontTypography="Title" Text="{DynamicResource Ui.WelcomeBack}"/>
+                            <ui:TextBlock x:Name="GreetingText" FontSize="23" FontWeight="SemiBold" Text="{DynamicResource Ui.WelcomeBack}"/>
                         </DockPanel>
-                        <TextBlock Style="{StaticResource PageSubtitleTextStyle}"
+                        <TextBlock x:Name="PrivacyHint" Style="{StaticResource PageSubtitleTextStyle}" Margin="0,6,0,0"
                                    Text="{DynamicResource Ui.HistoryIsSavedOnThisPC}"/>
 
                         <!-- Hero: the one thing this app does -->
                         <Border Background="{DynamicResource HeroBackgroundBrush}"
                                 BorderBrush="{DynamicResource HeroBorderBrush}" BorderThickness="1"
-                                CornerRadius="16" Padding="22,20,22,12" Margin="0,0,0,16">
+                                CornerRadius="10" Padding="20,16,20,8" Margin="0,18,0,0">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="*"/>
                                 </Grid.ColumnDefinitions>
-                                <Border Width="52" Height="52" CornerRadius="26"
+                                <Border Width="44" Height="44" CornerRadius="22"
                                         Background="{DynamicResource HeroIconBadgeBackgroundBrush}"
                                         VerticalAlignment="Top">
-                                    <ui:SymbolIcon Symbol="MicSparkle24" FontSize="24"
-                                                   Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
+                                    <ui:SymbolIcon Symbol="MicSparkle24" FontSize="21"
+                                                   Foreground="{DynamicResource FlowAccentBrush}"/>
                                 </Border>
                                 <StackPanel Grid.Column="1" Margin="18,2,0,0">
                                     <TextBlock x:Name="HomeAction" Text="{DynamicResource Ui.HoldCapsLockToDictate}" TextWrapping="Wrap"
                                                Foreground="{DynamicResource HeroTextBrush}"
                                                FontSize="20" FontWeight="SemiBold"
                                                FontFamily="Segoe UI Variable Display, Segoe UI"/>
-                                    <TextBlock x:Name="InputSummary" TextTrimming="CharacterEllipsis"
-                                               Foreground="{DynamicResource HeroSecondaryTextBrush}"
-                                               FontSize="13" Margin="0,6,0,0"/>
                                     <ProgressBar x:Name="InputMeter" Visibility="Collapsed" Maximum="1" Height="5"
                                                  Foreground="{DynamicResource FlowAccentBrush}" Margin="0,12,0,0"/>
-                                    <WrapPanel Margin="0,16,0,0">
+                                    <WrapPanel Margin="0,10,0,0">
                                         <StackPanel x:Name="HandsFreeTip" Orientation="Horizontal" Margin="0,0,16,8">
                                             <Border Style="{StaticResource KeycapBorderStyle}">
                                                 <TextBlock Text="CapsLock ×2" Style="{StaticResource KeycapTextStyle}"/>
@@ -146,67 +143,44 @@
                         </Border>
 
                         <!-- Daily count and lifetime estimates -->
-                        <Grid Margin="0,0,0,28">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="12"/>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="12"/>
-                                <ColumnDefinition Width="*"/>
-                            </Grid.ColumnDefinitions>
-                            <ui:Card Grid.Column="0" Padding="18,16">
+                        <Border BorderBrush="{DynamicResource RuleBrush}" BorderThickness="0,0,0,1" Margin="0,0,0,14" Padding="4,16">
+                            <UniformGrid Rows="1">
                                 <StackPanel>
-                                    <StackPanel Orientation="Horizontal">
-                                        <ui:SymbolIcon Symbol="TextEditStyle24" FontSize="16" VerticalAlignment="Center"
-                                                       Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
-                                        <TextBlock Text="{DynamicResource Ui.WordsToday}" Style="{StaticResource StatLabelTextStyle}" Margin="8,0,0,0" VerticalAlignment="Center"/>
-                                    </StackPanel>
-                                    <TextBlock x:Name="StatWords" Text="0" Style="{StaticResource StatValueTextStyle}" Margin="0,8,0,0"/>
+                                    <TextBlock x:Name="StatWords" Style="{StaticResource StatValueTextStyle}"/>
+                                    <TextBlock Text="{DynamicResource Ui.WordsToday}" Style="{StaticResource StatLabelTextStyle}"/>
                                 </StackPanel>
-                            </ui:Card>
-                            <ui:Card Grid.Column="2" Padding="18,16">
-                                <StackPanel>
-                                    <StackPanel Orientation="Horizontal">
-                                        <ui:SymbolIcon Symbol="Gauge24" FontSize="16" VerticalAlignment="Center"
-                                                       Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
-                                        <TextBlock x:Name="SpeedLabel" Text="{DynamicResource Ui.WordsPerMinute}" Style="{StaticResource StatLabelTextStyle}" Margin="8,0,0,0" VerticalAlignment="Center"/>
-                                    </StackPanel>
-                                    <TextBlock x:Name="StatWpm" Text="—" Style="{StaticResource StatValueTextStyle}" Margin="0,8,0,0"/>
+                                <StackPanel x:Name="SpeedStat" ToolTip="{DynamicResource Ui.SpeedAndTimeSavedUseAll}">
+                                    <TextBlock x:Name="StatWpm" Style="{StaticResource StatValueTextStyle}"/>
+                                    <TextBlock x:Name="SpeedLabel" Style="{StaticResource StatLabelTextStyle}"/>
                                 </StackPanel>
-                            </ui:Card>
-                            <ui:Card Grid.Column="4" Padding="18,16">
-                                <StackPanel>
-                                    <StackPanel Orientation="Horizontal">
-                                        <ui:SymbolIcon Symbol="Clock24" FontSize="16" VerticalAlignment="Center"
-                                                       Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
-                                        <TextBlock Text="{DynamicResource Ui.TimeSaved}" ToolTip="{DynamicResource Ui.EstimatedTypingTimeAt40Words}" Style="{StaticResource StatLabelTextStyle}" Margin="8,0,0,0" VerticalAlignment="Center"/>
-                                    </StackPanel>
-                                    <TextBlock x:Name="StatSaved" Text="0" Style="{StaticResource StatValueTextStyle}" Margin="0,8,0,0"/>
+                                <StackPanel x:Name="SavedStat" ToolTip="{DynamicResource Ui.EstimatedTypingTimeAt40Words}">
+                                    <TextBlock x:Name="StatSaved" Style="{StaticResource StatValueTextStyle}"/>
+                                    <TextBlock Text="{DynamicResource Ui.TimeSaved}" Style="{StaticResource StatLabelTextStyle}"/>
                                 </StackPanel>
-                            </ui:Card>
-                        </Grid>
+                            </UniformGrid>
+                        </Border>
 
                         <DockPanel Margin="0,0,0,10">
                             <ui:Button DockPanel.Dock="Right" Content="{DynamicResource Ui.ViewHistory}" Appearance="Transparent"
                                        Foreground="{DynamicResource FlowAccentBrush}" Click="ViewHistory_Click"/>
-                            <TextBlock Text="{DynamicResource Ui.Today}" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                            <TextBlock Text="{DynamicResource Ui.RecentActivity}" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"/>
                         </DockPanel>
                         <ItemsControl x:Name="TodayList">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <ui:Card Margin="0,0,0,8" Padding="16,12">
+                                    <Border Style="{StaticResource ActivityRowStyle}">
                                         <Grid>
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="72"/>
                                                 <ColumnDefinition Width="*"/>
                                                 <ColumnDefinition Width="Auto"/>
                                             </Grid.ColumnDefinitions>
-                                            <TextBlock Text="{Binding LocalTime, Converter={StaticResource HistoryLabels}, ConverterParameter=time}"
+                                            <TextBlock Text="{Binding LocalTime, Converter={StaticResource HistoryLabels}, ConverterParameter=recent}"
                                                        FontSize="12" Foreground="{DynamicResource TextFillColorTertiaryBrush}"
                                                        VerticalAlignment="Top" Margin="0,2,0,0"/>
                                             <StackPanel Grid.Column="1" Margin="0,0,8,0">
                                                 <TextBlock Text="{Binding DisplayText}"
-                                                           TextWrapping="Wrap" MaxHeight="88" TextTrimming="CharacterEllipsis"/>
+                                                           TextWrapping="Wrap" MaxHeight="42" LineHeight="21" TextTrimming="CharacterEllipsis"/>
                                                 <TextBlock Text="{Binding ErrorMessage}" FontSize="12" TextWrapping="Wrap"
                                                            Foreground="{DynamicResource SystemFillColorCriticalBrush}"
                                                            Visibility="{Binding HasError, Converter={StaticResource BoolToVis}}"
@@ -226,7 +200,7 @@
                                                 </ui:Button>
                                             </StackPanel>
                                         </Grid>
-                                    </ui:Card>
+                                    </Border>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
@@ -235,13 +209,12 @@
                                 CornerRadius="8" Padding="24,28">
                             <StackPanel HorizontalAlignment="Center">
                                 <ui:SymbolIcon Symbol="Mic24" Style="{StaticResource EmptyStateIconStyle}"/>
-                                <TextBlock Text="{DynamicResource Ui.NoDictationsTodayYet}" Style="{StaticResource EmptyStateTitleStyle}"/>
+                                <TextBlock Text="{DynamicResource Ui.NothingHereYet}" Style="{StaticResource EmptyStateTitleStyle}"/>
                                 <TextBlock Text="{DynamicResource Ui.HoldCapsLockAnywhereAndSaySomething}"
                                            Style="{StaticResource EmptyStateBodyStyle}"/>
                             </StackPanel>
                         </Border>
-                        <TextBlock Text="{DynamicResource Ui.SpeedAndTimeSavedUseAll}"
-                                   Style="{StaticResource CaptionTextStyle}" Margin="2,16,0,0"/>
+
                     </StackPanel>
                 </ScrollViewer>
 

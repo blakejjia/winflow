@@ -32,8 +32,18 @@
     <SolidColorBrush x:Key="SummaryCardBorderBrush" Opacity="0.22"
                      Color="{DynamicResource SystemAccentColorSecondary}"/>
 
-    <!-- Windows-Settings silhouette: the content area is not a separate card.
-         Let the window's Mica show through, same surface as the nav pane. -->
+    <Style x:Key="ActivityRowStyle" TargetType="Border">
+        <Setter Property="Padding" Value="4,11"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource RuleBrush}"/>
+        <Setter Property="BorderThickness" Value="0,0,0,1"/>
+        <Setter Property="Background" Value="Transparent"/>
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="{DynamicResource WorkspaceBrush}"/>
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
     <SolidColorBrush x:Key="NavigationViewContentBackground" Color="Transparent"/>
     <SolidColorBrush x:Key="NavigationViewContentGridBorderBrush" Color="Transparent"/>
 
@@ -81,7 +91,7 @@
 
     <!-- ============ Stat tiles ============ -->
     <Style x:Key="StatValueTextStyle" TargetType="TextBlock">
-        <Setter Property="FontSize" Value="26"/>
+        <Setter Property="FontSize" Value="23"/>
         <Setter Property="FontWeight" Value="SemiBold"/>
         <Setter Property="FontFamily" Value="Segoe UI Variable Display, Segoe UI"/>
         <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
@@ -116,6 +126,7 @@
     <!-- ============ Icon-only quiet action button ============ -->
     <Style x:Key="QuietIconButtonStyle" TargetType="ui:Button" BasedOn="{StaticResource {x:Type ui:Button}}">
         <Setter Property="Appearance" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="0"/>
         <Setter Property="Padding" Value="7"/>
         <Setter Property="VerticalAlignment" Value="Top"/>
     </Style>

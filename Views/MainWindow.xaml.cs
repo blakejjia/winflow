@@ -220,23 +220,9 @@ public partial class MainWindow : FluentWindow
         var recent = store?.Recent ?? _appState.History;
         var today = recent.Where(h => h.Timestamp.ToLocalTime().Date == DateTime.Today).ToList();
         UpdateHomePhase(_appState.Phase);
-        var settings = _appState.Settings.Local.Valid() ? _appState.Settings.ForInference() : _appState.Settings;
-        HandsFreeTip.Visibility = settings.DoubleTapLockEnabled ? Visibility.Visible : Visibility.Collapsed;
-        var endpoint = string.IsNullOrWhiteSpace(settings.TranscriptionApiUrl) ? settings.ApiBaseUrl : settings.TranscriptionApiUrl;
-        var host = Uri.TryCreate(endpoint, UriKind.Absolute, out var uri) ? uri.Host : "Check endpoint";
-        var mic = string.IsNullOrWhiteSpace(settings.SelectedMicrophoneId) ? T("Default microphone", "默认麦克风") : T("Selected microphone", "指定麦克风");
-        if (IsVisible && PageHome.IsVisible)
-        {
-            using var recorder = new WasapiAudioRecorder();
-            var devices = recorder.GetAvailableDevices().ToList();
-            if (devices.Count == 0) mic = T("No microphone detected", "未检测到麦克风");
-            else if (!string.IsNullOrWhiteSpace(settings.SelectedMicrophoneId))
-                mic = devices.FirstOrDefault(d => d.Id == settings.SelectedMicrophoneId)?.Name ?? T("Selected microphone unavailable", "指定麦克风不可用");
-        }
-        InputSummary.Text = (settings.Local.Enabled ? T("Local · ", "本地 · ") : "") + $"{mic}    ·    {host}    ·    {settings.TranscriptionModel}";
-        InputSummary.ToolTip = InputSummary.Text;
-        TodayList.ItemsSource = today.Take(4);
-        TodayEmpty.Visibility = today.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        HandsFreeTip.Visibility = _appState.Settings.DoubleTapLockEnabled ? Visibility.Visible : Visibility.Collapsed;
+        TodayList.ItemsSource = recent.Take(5);
+        TodayEmpty.Visibility = recent.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
 
         var stats = store?.Stats;
         var daily = stats == null ? today.Where(h => !h.HasError).Sum(h => LocalHistoryStore.CountWords(h.DisplayText))
@@ -245,6 +231,8 @@ public partial class MainWindow : FluentWindow
         SpeedLabel.Text = stats?.UsesCharacters == true ? T("Characters per minute", "每分钟字数") : T("Words per minute", "每分钟词数");
         StatWpm.Text = stats is { WordsPerMinute: > 0 } ? stats.WordsPerMinute.ToString() : "—";
         var minutes = stats?.EstimatedMinutesSaved ?? 0;
+        SpeedStat.Visibility = stats is { WordsPerMinute: > 0 } ? Visibility.Visible : Visibility.Collapsed;
+        SavedStat.Visibility = minutes >= 0.5 ? Visibility.Visible : Visibility.Collapsed;
         StatSaved.Text = minutes < 60 ? $"{minutes:0} {T("min", "分钟")}" : $"{minutes / 60:0.#} {T("hr", "小时")}";
         StatWords.ToolTip = T($"{stats?.TotalWords ?? 0:N0} lifetime · {stats?.CurrentStreak ?? 0} day streak",
             $"累计 {stats?.TotalWords ?? 0:N0} 字词 · 已连续使用 {stats?.CurrentStreak ?? 0} 天");
@@ -258,6 +246,7 @@ public partial class MainWindow : FluentWindow
         _meterTimer.IsEnabled = recording && IsVisible && PageHome.IsVisible;
         InputMeter.Visibility = recording ? Visibility.Visible : Visibility.Collapsed;
         var configured = _appState.Settings.Local.Enabled ? _appState.Settings.Local.Valid() : !string.IsNullOrWhiteSpace(_appState.Settings.GroqApiKey);
+        PrivacyHint.Visibility = configured ? Visibility.Collapsed : Visibility.Visible;
         HomeStatus.Content = configured ? T("Microphone settings", "麦克风设置") : T("Set up AI  →", "配置 AI →");
         HomeAction.Text = phase switch
         {
