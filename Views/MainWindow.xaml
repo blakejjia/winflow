@@ -46,20 +46,13 @@
                         <ui:SymbolIcon Symbol="History24"/>
                     </ui:NavigationViewItem.Icon>
                 </ui:NavigationViewItem>
-                <ui:NavigationViewItem x:Name="NavSnippets" Content="{DynamicResource Ui.Snippets}" Tag="Snippets" Click="NavItem_Click">
-                    <ui:NavigationViewItem.Icon>
-                        <ui:SymbolIcon Symbol="Flash24"/>
-                    </ui:NavigationViewItem.Icon>
-                </ui:NavigationViewItem>
-                <ui:NavigationViewItem x:Name="NavWords" Content="{DynamicResource Ui.Words}" Tag="Words" Click="NavItem_Click">
-                    <ui:NavigationViewItem.Icon>
-                        <ui:SymbolIcon Symbol="BookOpen24"/>
-                    </ui:NavigationViewItem.Icon>
-                </ui:NavigationViewItem>
                 <ui:NavigationViewItem x:Name="NavNotes" Content="{DynamicResource Ui.Notes}" Tag="Notes" Click="NavItem_Click">
                     <ui:NavigationViewItem.Icon>
                         <ui:SymbolIcon Symbol="Notepad24"/>
                     </ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
+                <ui:NavigationViewItem x:Name="NavPersonalization" Content="{DynamicResource Ui.Personalization}" Tag="Personalization" Click="NavItem_Click" Margin="0,16,0,0">
+                    <ui:NavigationViewItem.Icon><ui:SymbolIcon Symbol="Person24"/></ui:NavigationViewItem.Icon>
                 </ui:NavigationViewItem>
                 <ui:NavigationViewItem x:Name="NavInsights" Content="{DynamicResource Ui.Insights}" Tag="Insights" Click="NavItem_Click">
                     <ui:NavigationViewItem.Icon><ui:SymbolIcon Symbol="DataBarVertical24"/></ui:NavigationViewItem.Icon>
@@ -350,103 +343,96 @@
                     </DockPanel>
                 </Grid>
 
-                <!-- ================= SNIPPETS ================= -->
-                <Grid x:Name="PageSnippets" Grid.Row="0" Visibility="Collapsed" Margin="32,12,32,24">
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="*"/>
-                    </Grid.RowDefinitions>
-                    <Grid MaxWidth="900" HorizontalAlignment="Stretch">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="Auto"/>
-                        </Grid.ColumnDefinitions>
-                        <ui:TextBlock FontTypography="Title" Text="{DynamicResource Ui.Snippets}" VerticalAlignment="Center"/>
-                        <ui:Button Grid.Column="1" Content="{DynamicResource Ui.AddSnippet}" Click="AddMacro_Click" Appearance="Primary"
-                                   VerticalAlignment="Center" Padding="14,5">
-                            <ui:Button.Icon>
-                                <ui:SymbolIcon Symbol="Add24"/>
-                            </ui:Button.Icon>
-                        </ui:Button>
-                    </Grid>
-                    <TextBlock Grid.Row="1" Style="{StaticResource PageSubtitleTextStyle}"
-                               Text="{DynamicResource Ui.TheStuffYouShouldnTHave}"/>
-                    <!-- Column headers give the phrase → text rows a frame -->
-                    <Grid Grid.Row="2" MaxWidth="900" HorizontalAlignment="Stretch" Margin="16,0,16,6">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="220"/>
-                            <ColumnDefinition Width="34"/>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="38"/>
-                        </Grid.ColumnDefinitions>
-                        <TextBlock Text="{DynamicResource Ui.SAY}" FontSize="11" FontWeight="SemiBold"
-                                   Foreground="{DynamicResource TextFillColorTertiaryBrush}"/>
-                        <TextBlock Grid.Column="2" Text="{DynamicResource Ui.GET}" FontSize="11" FontWeight="SemiBold"
-                                   Foreground="{DynamicResource TextFillColorTertiaryBrush}"/>
-                    </Grid>
-                    <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto">
-                        <StackPanel MaxWidth="900" HorizontalAlignment="Stretch">
-                            <ItemsControl x:Name="MacrosList">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <ui:Card Margin="0,0,0,8" Padding="16,12">
-                                            <Grid>
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="220"/>
-                                                    <ColumnDefinition Width="34"/>
-                                                    <ColumnDefinition Width="*"/>
-                                                    <ColumnDefinition Width="38"/>
-                                                </Grid.ColumnDefinitions>
-                                                <ui:TextBox Text="{Binding Command, UpdateSourceTrigger=PropertyChanged}"
-                                                            PlaceholderText="{DynamicResource Ui.MyEmail}"/>
-                                                <ui:SymbolIcon Grid.Column="1" Symbol="ArrowRight24" FontSize="14"
-                                                               HorizontalAlignment="Center" VerticalAlignment="Center"
-                                                               Foreground="{DynamicResource TextFillColorTertiaryBrush}"/>
-                                                <ui:TextBox Grid.Column="2"
-                                                            Text="{Binding Payload, UpdateSourceTrigger=PropertyChanged}"
-                                                            PlaceholderText="you@example.com"/>
-                                                <ui:Button Grid.Column="3" Style="{StaticResource QuietIconButtonStyle}"
-                                                            Margin="6,0,0,0" VerticalAlignment="Center"
-                                                            Click="DeleteMacro_Click" Tag="{Binding}"
-                                                            ToolTip="{DynamicResource Ui.RemoveThisSnippet}">
-                                                    <ui:SymbolIcon Symbol="Delete24" FontSize="15"/>
-                                                </ui:Button>
-                                            </Grid>
-                                        </ui:Card>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                            <StackPanel x:Name="SnippetsEmpty" Margin="0,24,0,0" HorizontalAlignment="Center">
-                                <ui:SymbolIcon Symbol="Flash24" Style="{StaticResource EmptyStateIconStyle}"/>
-                                <TextBlock Text="{DynamicResource Ui.NoSnippetsYet}" Style="{StaticResource EmptyStateTitleStyle}"/>
-                                <TextBlock Text="{DynamicResource Ui.AddOneAboveSayMyEmail}"
-                                           Style="{StaticResource EmptyStateBodyStyle}"/>
+                <!-- Personalization -->
+                <ScrollViewer x:Name="PagePersonalization" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+                    <StackPanel MaxWidth="900" Margin="32,12,32,24">
+                        <ui:TextBlock FontTypography="Title" Text="{DynamicResource Ui.Personalization}"/>
+                        <TextBlock Text="{DynamicResource Ui.PersonalizationHint}" Style="{StaticResource PageSubtitleTextStyle}"/>
+                        <TextBlock Text="{DynamicResource Ui.Words}" FontSize="17" FontWeight="SemiBold"/>
+                        <TextBlock Style="{StaticResource PageSubtitleTextStyle}" Margin="0,4,0,10"
+                                   Text="{DynamicResource Ui.WinFlowSpellsTheWayYouDo}"/>
+                        <ui:TextBox x:Name="VocabularyBox" Height="92" AcceptsReturn="True" TextWrapping="Wrap"
+                                    AutomationProperties.Name="{DynamicResource Ui.Words}" VerticalScrollBarVisibility="Auto"
+                                    VerticalContentAlignment="Top" PlaceholderText="WinFlow&#10;Groq&#10;Kubernetes"/>
+                        <TextBlock Text="{DynamicResource Ui.OneWordOrPhrasePerLine}"
+                                   Style="{StaticResource CaptionTextStyle}" Margin="2,6,0,0"/>
+                        <Border Height="1" Background="{DynamicResource RuleBrush}" Margin="0,18"/>
+                        <Grid MaxWidth="900" HorizontalAlignment="Stretch">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <ui:TextBlock FontSize="17" FontWeight="SemiBold" Text="{DynamicResource Ui.Snippets}" VerticalAlignment="Center"/>
+                            <ui:Button Grid.Column="1" Content="{DynamicResource Ui.AddSnippet}" Click="AddMacro_Click" Appearance="Primary"
+                                       VerticalAlignment="Center" Padding="14,5">
+                                <ui:Button.Icon>
+                                    <ui:SymbolIcon Symbol="Add24"/>
+                                </ui:Button.Icon>
+                            </ui:Button>
+                        </Grid>
+                        <TextBlock Style="{StaticResource PageSubtitleTextStyle}"
+                                   Text="{DynamicResource Ui.TheStuffYouShouldnTHave}"/>
+                        <!-- Column headers give the phrase → text rows a frame -->
+                        <Grid MaxWidth="900" HorizontalAlignment="Stretch" Margin="16,0,16,6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="220"/>
+                                <ColumnDefinition Width="34"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="38"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="{DynamicResource Ui.SAY}" FontSize="11" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource TextFillColorTertiaryBrush}"/>
+                            <TextBlock Grid.Column="2" Text="{DynamicResource Ui.GET}" FontSize="11" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource TextFillColorTertiaryBrush}"/>
+                        </Grid>
+                            <StackPanel MaxWidth="900" HorizontalAlignment="Stretch">
+                                <ItemsControl x:Name="MacrosList">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <ui:Card Margin="0,0,0,8" Padding="16,12">
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="220"/>
+                                                        <ColumnDefinition Width="34"/>
+                                                        <ColumnDefinition Width="*"/>
+                                                        <ColumnDefinition Width="38"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <ui:TextBox Text="{Binding Command, UpdateSourceTrigger=PropertyChanged}"
+                                                                PlaceholderText="{DynamicResource Ui.MyEmail}"/>
+                                                    <ui:SymbolIcon Grid.Column="1" Symbol="ArrowRight24" FontSize="14"
+                                                                   HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                                   Foreground="{DynamicResource TextFillColorTertiaryBrush}"/>
+                                                    <ui:TextBox Grid.Column="2"
+                                                                Text="{Binding Payload, UpdateSourceTrigger=PropertyChanged}"
+                                                                PlaceholderText="you@example.com"/>
+                                                    <ui:Button Grid.Column="3" Style="{StaticResource QuietIconButtonStyle}"
+                                                                Margin="6,0,0,0" VerticalAlignment="Center"
+                                                                Click="DeleteMacro_Click" Tag="{Binding}"
+                                                                ToolTip="{DynamicResource Ui.RemoveThisSnippet}">
+                                                        <ui:SymbolIcon Symbol="Delete24" FontSize="15"/>
+                                                    </ui:Button>
+                                                </Grid>
+                                            </ui:Card>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <StackPanel x:Name="SnippetsEmpty" Margin="0,6,0,12" HorizontalAlignment="Center">
+                                    <TextBlock Text="{DynamicResource Ui.AddOneAboveSayMyEmail}"
+                                               Style="{StaticResource EmptyStateBodyStyle}"/>
+                                </StackPanel>
                             </StackPanel>
-                        </StackPanel>
-                    </ScrollViewer>
-                </Grid>
-
-                <!-- ================= WORDS ================= -->
-                <Grid x:Name="PageWords" Grid.Row="0" Visibility="Collapsed" Margin="32,12,32,24">
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="*"/>
-                        <RowDefinition Height="Auto"/>
-                    </Grid.RowDefinitions>
-                    <ui:TextBlock FontTypography="Title" Text="{DynamicResource Ui.Words}"/>
-                    <TextBlock Grid.Row="1" Style="{StaticResource PageSubtitleTextStyle}"
-                               Text="{DynamicResource Ui.WinFlowSpellsTheWayYouDo}"/>
-                    <ui:TextBox x:Name="VocabularyBox" Grid.Row="2" MaxWidth="900" HorizontalAlignment="Stretch"
-                                AcceptsReturn="True" TextWrapping="Wrap"
-                                VerticalAlignment="Stretch" VerticalContentAlignment="Top"
-                                PlaceholderText="Kubernetes&#10;Aysha&#10;WinFlow"/>
-                    <TextBlock Grid.Row="3" MaxWidth="900" HorizontalAlignment="Stretch"
-                               Text="{DynamicResource Ui.OneWordOrPhrasePerLine}"
-                               Style="{StaticResource CaptionTextStyle}" Margin="2,8,0,0"/>
-                </Grid>
+                        <Border Height="1" Background="{DynamicResource RuleBrush}" Margin="0,14"/>
+                            <ui:CardAction Margin="0,0,0,8" Click="WritingPreferences_Click" Tag="Writing">
+                                <DockPanel>
+                                    <ui:SymbolIcon Symbol="TextEditStyle24" FontSize="20" Margin="4,0,16,0" VerticalAlignment="Center"/>
+                                    <StackPanel>
+                                        <TextBlock Text="{DynamicResource Ui.AppWriting}" Style="{StaticResource SettingTitleTextStyle}"/>
+                                        <TextBlock Text="{DynamicResource Ui.MatchWritingStylesToAppsAnd}" Style="{StaticResource SettingDescriptionTextStyle}"/>
+                                    </StackPanel>
+                                </DockPanel>
+                            </ui:CardAction>
+                    </StackPanel>
+                </ScrollViewer>
 
                 <!-- ================= NOTES ================= -->
                 <Grid x:Name="PageNotes" Grid.Row="0" Visibility="Collapsed" Margin="32,12,32,24">

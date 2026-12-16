@@ -14,9 +14,7 @@ using Wpf.Ui.Controls;
 namespace WinFlow.Views;
 
 /// <summary>
-/// The app's primary window: Home (today + stats), History, Snippets, Words, Notes.
-/// Settings live in a separate dialog. Closing hides to tray; the tray's Quit ends
-/// the process through App.ShutdownAsync.
+/// Main workspace. Closing hides the window until the tray app exits.
 /// </summary>
 public partial class MainWindow : FluentWindow
 {
@@ -110,10 +108,10 @@ public partial class MainWindow : FluentWindow
 
     private FrameworkElement[] Pages => new FrameworkElement[]
     {
-        PageHome, PageHistory, PageSnippets, PageWords, PageNotes, PageInsights, PageSettings
+        PageHome, PageHistory, PageNotes, PagePersonalization, PageInsights, PageSettings
     };
 
-    private NavigationViewItem[] NavItems => new[] { NavHome, NavHistory, NavSnippets, NavWords, NavNotes, NavInsights, NavSettings };
+    private NavigationViewItem[] NavItems => new[] { NavHome, NavHistory, NavNotes, NavPersonalization, NavInsights, NavSettings };
 
     private void NavItem_Click(object sender, RoutedEventArgs e)
     {
@@ -125,6 +123,7 @@ public partial class MainWindow : FluentWindow
 
     public void ShowPage(string tag)
     {
+        if (tag is "Snippets" or "Words") tag = "Personalization";
         _meterTimer.Stop();
         foreach (var page in Pages)
         {
@@ -136,7 +135,7 @@ public partial class MainWindow : FluentWindow
         }
         AnimatePageIn(Pages.First(p => p.Name == $"Page{tag}"));
 
-        bool editable = tag is "Snippets" or "Words"
+        bool editable = tag == "Personalization"
             || (tag == "Settings" && _settingsCategory != null);
         SaveButton.Visibility = editable ? Visibility.Visible : Visibility.Collapsed;
         SaveFooter.Visibility = SaveButton.Visibility;
@@ -363,7 +362,13 @@ public partial class MainWindow : FluentWindow
         catch { /* clipboard busy; not worth failing the UI over */ }
     }
 
-    // ---------- snippets & words ----------
+    // ---------- personalization ----------
+
+    private void WritingPreferences_Click(object sender, RoutedEventArgs e)
+    {
+        ShowPage("Settings");
+        OpenSettingsCategory("Writing");
+    }
 
     private void LoadEditableContent()
     {
@@ -412,7 +417,7 @@ public partial class MainWindow : FluentWindow
 
         await _appState.SaveSettingsAsync(s);
         _appState.ApplyShortcutSettings();
-        ShowSnackbar("Saved", "Your snippets and words apply to the next dictation.", ControlAppearance.Success, SymbolRegular.CheckmarkCircle24);
+        ShowSnackbar(T("Saved", "已保存"), T("Your dictionary and voice shortcuts apply from the next dictation.", "个人词典和语音快捷短语将在下次听写时生效。"), ControlAppearance.Success, SymbolRegular.CheckmarkCircle24);
     }
 
     // ---------- notes ----------
