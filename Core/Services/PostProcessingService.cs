@@ -78,7 +78,9 @@ CUSTOM_VOCABULARY: "{customVocabulary}"
         {
             return await CallModelAsync(endpoint, apiKey, primaryModel, systemPrompt, userMessage, ct);
         }
-        catch
+        catch (Exception ex) when (!ct.IsCancellationRequested && ex is not OperationCanceledException &&
+            ex is not HttpRequestException { StatusCode: System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.Forbidden
+                or System.Net.HttpStatusCode.TooManyRequests or System.Net.HttpStatusCode.RequestEntityTooLarge })
         {
             if (!string.Equals(primaryModel, fallbackModel, StringComparison.OrdinalIgnoreCase))
             {
@@ -112,11 +114,10 @@ CUSTOM_VOCABULARY: "{customVocabulary}"
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
         request.Content = new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json");
 
-        var response = await _httpClient.SendAsync(request, ct);
+        using var response = await _httpClient.SendAsync(request, ct);
         if (!response.IsSuccessStatusCode)
         {
-            var err = await response.Content.ReadAsStringAsync(ct);
-            throw new HttpRequestException($"Post-processing failed with status {response.StatusCode}: {err}");
+            throw new HttpRequestException($"Text processing failed (HTTP {(int)response.StatusCode}).", null, response.StatusCode);
         }
 
         var json = await response.Content.ReadAsStringAsync(ct);

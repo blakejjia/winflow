@@ -22,90 +22,84 @@ public class WindowsTextInjector : ITextInjector
     {
     }
 
-    public WindowsTextInjector(ISettingsProvider settingsProvider)
+    private readonly IntPtr _owner;
+
+    public WindowsTextInjector(ISettingsProvider settingsProvider, IntPtr owner)
     {
         _settingsProvider = settingsProvider;
+        _owner = owner;
     }
 
-    public async Task<bool> InjectTextAsync(string text, bool pressEnterAfter = false, int restoreDelayMs = 1000)
+    public async Task<bool> InjectTextAsync(string text, bool pressEnterAfter = false, int restoreDelayMs = 1000, IntPtr? target = null, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(text))
             return false;
 
         bool preserveClipboard = _settingsProvider?.Current.PreserveClipboard ?? true;
 
-        // 1. Snapshot current clipboard. If it cannot be opened, ABORT rather than
-        //    EmptyClipboard over data we failed to back up (privacy contract).
+        var window = target ?? GetForegroundWindow();
+        bool Ready() => !ct.IsCancellationRequested && window != IntPtr.Zero && GetForegroundWindow() == window
+            && !Held(0x10) && !Held(VK_CONTROL) && !Held(0x12) && !Held(0x5B) && !Held(0x5C);
+        if (_owner == IntPtr.Zero || !Ready()) return false;
         var snapshot = ClipboardSnapshot.Capture();
-        if (snapshot == null)
-            return false;
+        if (snapshot == null || !Ready() || !SetClipboardText(text, snapshot, out var sequence)) return false;
 
-        // 2. Set new text to clipboard (plus history-exclusion markers so Win+V stays clean)
-        if (!SetClipboardText(text))
-            return false;
-
-        uint pasteSeq = GetClipboardSequenceNumber();
-
-        // 3. Small pause to allow clipboard system to stabilize
-        await Task.Delay(30);
-
-        // 4. Send Ctrl+V with any physically-held modifiers neutralized first
-        SendCtrlV();
-
-        // 5. Optionally press Enter after 80ms
-        if (pressEnterAfter)
+        bool pasted = false;
+        try
         {
-            await Task.Delay(80);
-            SendKey(VK_RETURN);
-        }
-
-        // 6. Schedule background restore with collision check
-        if (preserveClipboard)
-        {
-            var captured = snapshot;
-            _ = Task.Run(async () =>
+            await Task.Delay(30, ct);
+            if (!Ready() || sequence != GetClipboardSequenceNumber() || !SendCtrlV()) return false;
+            pasted = true;
+            if (pressEnterAfter)
             {
-                await Task.Delay(restoreDelayMs);
-                uint currentSeq = GetClipboardSequenceNumber();
-                // Only restore if user hasn't copied something new in the meantime
-                if (currentSeq == pasteSeq)
-                {
-                    captured.Restore();
-                }
-            });
-        }
-
-        return true;
-    }
-
-    private static bool SetClipboardText(string text)
-    {
-        for (int retry = 0; retry < 5; retry++)
-        {
-            if (OpenClipboard(IntPtr.Zero))
-            {
-                try
-                {
-                    EmptyClipboard();
-
-                    var bytes = Encoding.Unicode.GetBytes(text + "\0");
-                    if (!ClipboardSnapshot.SetGlobalData(CF_UNICODETEXT, bytes))
-                        return false;
-
-                    // Ask clipboard history (Win+V) and cloud sync to ignore this payload,
-                    // so neither the dictated text nor the restore pollutes history.
-                    SetHistoryExclusionMarkers();
-                    return true;
-                }
-                finally
-                {
-                    CloseClipboard();
-                }
+                await Task.Delay(80, ct);
+                if (!Ready() || sequence != GetClipboardSequenceNumber() || !SendKey(VK_RETURN)) return false;
             }
-            Thread.Sleep(15);
+            return true;
         }
-        return false;
+        finally
+        {
+            if (preserveClipboard || !pasted)
+                _ = RestoreAsync(snapshot, sequence, pasted ? restoreDelayMs : 0);
+        }
     }
+
+    private async Task RestoreAsync(ClipboardSnapshot snapshot, uint sequence, int delay)
+    {
+        await Task.Delay(Math.Max(0, delay));
+        snapshot.Restore(_owner, sequence);
+    }
+
+    private bool SetClipboardText(string text, ClipboardSnapshot snapshot, out uint sequence)
+    {
+        sequence = 0;
+        var bytes = Encoding.Unicode.GetBytes(text + "\0");
+        if (!OpenClipboard(_owner)) return false;
+        try
+        {
+            if (GetClipboardSequenceNumber() != snapshot.Sequence || !EmptyClipboard()) return false;
+            if (!ClipboardSnapshot.SetGlobalData(CF_UNICODETEXT, bytes))
+            {
+                snapshot.RestoreOpenClipboard();
+                return false;
+            }
+            SetHistoryExclusionMarkers();
+            sequence = GetClipboardSequenceNumber();
+            return true;
+        }
+        finally
+        {
+            CloseClipboard();
+        }
+    }
+
+    private static bool Held(int key) => GetAsyncKeyState(key) < 0;
+
+    [DllImport("user32.dll")]
+    private static extern short GetAsyncKeyState(int key);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetForegroundWindow();
 
     private static void SetHistoryExclusionMarkers()
     {
@@ -128,7 +122,7 @@ public class WindowsTextInjector : ITextInjector
         }
     }
 
-    private static void SendCtrlV()
+    private static bool SendCtrlV()
     {
         // Plain Ctrl+V. We deliberately do NOT synthesize key-ups for modifiers the user
         // is physically holding: that would desynchronize the physical key state.
@@ -140,17 +134,17 @@ public class WindowsTextInjector : ITextInjector
             KeyInput(VK_CONTROL, up: true)
         };
 
-        SendInput((uint)inputs.Length, inputs, Marshal.SizeOf<INPUT>());
+        return SendInput((uint)inputs.Length, inputs, Marshal.SizeOf<INPUT>()) == inputs.Length;
     }
 
-    private static void SendKey(ushort vkCode)
+    private static bool SendKey(ushort vkCode)
     {
         var inputs = new[]
         {
             KeyInput(vkCode, up: false),
             KeyInput(vkCode, up: true)
         };
-        SendInput((uint)inputs.Length, inputs, Marshal.SizeOf<INPUT>());
+        return SendInput((uint)inputs.Length, inputs, Marshal.SizeOf<INPUT>()) == inputs.Length;
     }
 
     private static INPUT KeyInput(ushort vk, bool up) => new()

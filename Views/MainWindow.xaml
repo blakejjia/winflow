@@ -157,7 +157,7 @@
                                     <StackPanel Orientation="Horizontal">
                                         <ui:SymbolIcon Symbol="Gauge24" FontSize="16" VerticalAlignment="Center"
                                                        Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
-                                        <TextBlock Text="Words per minute" Style="{StaticResource StatLabelTextStyle}" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                                        <TextBlock x:Name="SpeedLabel" Text="Words per minute" Style="{StaticResource StatLabelTextStyle}" Margin="8,0,0,0" VerticalAlignment="Center"/>
                                     </StackPanel>
                                     <TextBlock x:Name="StatWpm" Text="—" Style="{StaticResource StatValueTextStyle}" Margin="0,8,0,0"/>
                                 </StackPanel>

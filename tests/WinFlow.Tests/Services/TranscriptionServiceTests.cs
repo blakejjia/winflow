@@ -11,18 +11,37 @@ public class TranscriptionServiceTests
 {
     private class MockHttpMessageHandler : HttpMessageHandler
     {
+        public int Attempts { get; private set; }
+        public HttpStatusCode Status { get; init; } = HttpStatusCode.OK;
         public HttpRequestMessage? LastRequest { get; private set; }
         public string ResponseJson { get; set; } = "{\"text\": \"Hello world testing dictation.\"}";
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
+            Attempts++;
             LastRequest = request;
-            var response = new HttpResponseMessage(HttpStatusCode.OK)
+            var response = new HttpResponseMessage(Status)
             {
                 Content = new StringContent(ResponseJson, Encoding.UTF8, "application/json")
             };
             return Task.FromResult(response);
         }
+    }
+
+    [Theory]
+    [InlineData(400)]
+    [InlineData(401)]
+    [InlineData(403)]
+    [InlineData(413)]
+    public async Task PermanentFailure_PreservesStatusWithoutResendingOrLoggingBody(int status)
+    {
+        var handler = new MockHttpMessageHandler { Status = (HttpStatusCode)status, ResponseJson = "sensitive transcript" };
+        using var http = new HttpClient(handler);
+        var service = new TranscriptionService(http, new AppSettings { GroqApiKey = "mock" });
+        var ex = await Assert.ThrowsAnyAsync<HttpRequestException>(() => service.TranscribeAsync(new byte[64]));
+        Assert.Equal((HttpStatusCode)status, ex.StatusCode);
+        Assert.DoesNotContain("sensitive transcript", ex.Message);
+        Assert.Equal(1, handler.Attempts);
     }
 
     [Fact]

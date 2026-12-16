@@ -26,6 +26,7 @@ public partial class App : System.Windows.Application
     private AppState? _appState;
     private OverlayWindow? _overlayWindow;
     private SystemTrayManager? _trayManager;
+    private System.Windows.Interop.HwndSource? _clipboardOwner;
     private MainWindow? _mainWindow;
     private MeetingRecorder? _meetingRecorder;
     private MeetingNotesService? _notesService;
@@ -99,6 +100,11 @@ public partial class App : System.Windows.Application
         var settingsService = new LocalSettingsService();
         var settingsProvider = new SettingsProvider();
         var historyStore = new LocalHistoryStore();
+        _clipboardOwner = new System.Windows.Interop.HwndSource(new System.Windows.Interop.HwndSourceParameters("WinFlow Clipboard")
+        {
+            ParentWindow = new IntPtr(-3), // HWND_MESSAGE
+            WindowStyle = 0
+        });
         var transcription = new TranscriptionService(_httpClient, settingsProvider);
 
         _appState = new AppState(
@@ -108,7 +114,7 @@ public partial class App : System.Windows.Application
             transcription,
             new ContextVisionService(_httpClient, settingsProvider),
             new PostProcessingService(_httpClient, settingsProvider),
-            new WindowsTextInjector(settingsProvider),
+            new WindowsTextInjector(settingsProvider, _clipboardOwner.Handle),
             settingsService,
             settingsProvider,
             historyStore);
@@ -296,6 +302,7 @@ public partial class App : System.Windows.Application
         }
         _mutex?.Dispose();
         _mutex = null;
+        _clipboardOwner?.Dispose();
         base.OnExit(e);
     }
 }

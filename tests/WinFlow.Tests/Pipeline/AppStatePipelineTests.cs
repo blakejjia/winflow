@@ -95,11 +95,13 @@ public class AppStatePipelineTests
     private class MockTextInjector : ITextInjector
     {
         public string? InjectedText { get; private set; }
+        public IntPtr? Target { get; private set; }
         public bool PressEnterPassed { get; private set; }
         public bool Succeeds { get; set; } = true;
 
-        public Task<bool> InjectTextAsync(string text, bool pressEnterAfter = false, int restoreDelayMs = 1000)
+        public Task<bool> InjectTextAsync(string text, bool pressEnterAfter = false, int restoreDelayMs = 1000, IntPtr? target = null, CancellationToken ct = default)
         {
+            Target = target;
             InjectedText = text;
             PressEnterPassed = pressEnterAfter;
             return Task.FromResult(Succeeds);
@@ -132,16 +134,18 @@ public class AppStatePipelineTests
         using var temp = new TempPendingDir();
         var appState = new AppState(audio, hook, context, transcription, vision, post, injector, settings,
             pendingAudioStore: temp.Store);
-        appState.MinimumDictationDuration = TimeSpan.Zero; // instant release is intentional here
+        appState.MinimumDictationDuration = TimeSpan.FromMilliseconds(150);
         await appState.InitializeAsync();
 
         Assert.Equal(PipelinePhase.Idle, appState.Phase);
 
+        context.Snapshot.Hwnd = new IntPtr(123);
         // 1. User holds CapsLock down
         hook.Trigger(ShortcutAction.HoldStarted);
         Assert.Equal(PipelinePhase.Recording, appState.Phase);
         Assert.True(audio.IsRecording);
 
+        await Task.Delay(200);
         // 2. User releases CapsLock
         hook.Trigger(ShortcutAction.HoldReleased);
 
@@ -149,8 +153,11 @@ public class AppStatePipelineTests
         await appState.WaitForIdleAsync(5000);
 
         Assert.Equal(PipelinePhase.Idle, appState.Phase);
+        Assert.Equal(new IntPtr(123), injector.Target);
+        Assert.False(Assert.Single(appState.History).HasError);
+        Assert.True(appState.History[0].DurationSeconds >= 0.15);
+        Assert.Empty(Directory.Exists(temp.Dir) ? Directory.GetFiles(temp.Dir, "*.wav") : Array.Empty<string>());
         Assert.Equal("Hello, world from mock.", injector.InjectedText);
-        Assert.Single(appState.History);
         Assert.Equal("hello world from mock", appState.History[0].RawTranscript);
         Assert.Equal("Hello, world from mock.", appState.History[0].CleanedText);
     }
@@ -291,25 +298,6 @@ public class AppStatePipelineTests
     }
 
     [Fact]
-    public async Task HoldLongerThanMinimum_StillTranscribes()
-    {
-        var hook = new MockKeyboardHook();
-        var injector = new MockTextInjector();
-        using var temp = new TempPendingDir();
-        var appState = CreatePipeline(hook: hook, injector: injector, pendingAudio: temp.Store);
-        appState.MinimumDictationDuration = TimeSpan.FromMilliseconds(150);
-        await appState.InitializeAsync();
-
-        hook.Trigger(ShortcutAction.HoldStarted);
-        await Task.Delay(250);
-        hook.Trigger(ShortcutAction.HoldReleased);
-        await appState.WaitForIdleAsync(5000);
-
-        Assert.NotNull(injector.InjectedText);
-        Assert.Single(appState.History);
-    }
-
-    [Fact]
     public async Task Pipeline_VoiceMacro_BypassesLlmCleanup()
     {
         var audio = new MockAudioRecorder();
@@ -394,24 +382,6 @@ public class AppStatePipelineTests
         await reloaded.LoadAsync();
         Assert.Equal("Hello, world from mock.", reloaded.Recent[0].CleanedText);
         Assert.False(reloaded.Recent[0].HasError);
-    }
-
-    [Fact]
-    public async Task SuccessfulRun_DeletesPendingAudio()
-    {
-        var hook = new MockKeyboardHook();
-        using var temp = new TempPendingDir();
-        var appState = CreatePipeline(hook: hook, pendingAudio: temp.Store);
-        appState.MinimumDictationDuration = TimeSpan.Zero;
-        await appState.InitializeAsync();
-
-        hook.Trigger(ShortcutAction.HoldStarted);
-        hook.Trigger(ShortcutAction.HoldReleased);
-        await appState.WaitForIdleAsync(5000);
-
-        Assert.Single(appState.History);
-        Assert.False(appState.History[0].HasError);
-        Assert.Empty(Directory.Exists(temp.Dir) ? Directory.GetFiles(temp.Dir, "*.wav") : Array.Empty<string>());
     }
 
     [Fact]

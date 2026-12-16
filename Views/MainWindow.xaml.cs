@@ -182,6 +182,7 @@ public partial class MainWindow : FluentWindow
 
         var stats = store?.Stats;
         StatWords.Text = (stats?.TotalWords ?? 0).ToString("N0");
+        SpeedLabel.Text = stats?.UsesCharacters == true ? "Characters per minute" : "Words per minute";
         StatWpm.Text = stats is { WordsPerMinute: > 0 } ? stats.WordsPerMinute.ToString() : "—";
         StatStreak.Text = (stats?.CurrentStreak ?? 0).ToString();
     }

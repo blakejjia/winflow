@@ -1,4 +1,13 @@
+using System.Net;
+using System.Net.Http;
+
 namespace WinFlow.Core.Services;
+
+internal sealed class TranscriptionException(string message, HttpStatusCode status, TimeSpan? retryAfter)
+    : HttpRequestException(message, null, status)
+{
+    public TimeSpan? RetryAfter { get; } = retryAfter;
+}
 
 /// <summary>
 /// Retries a transcription request up to three attempts with short backoffs
@@ -29,9 +38,23 @@ public static class TranscriptionRetry
             {
                 return await attempt(ct);
             }
-            catch (Exception) when (i < RetryDelays.Length)
+            catch (OperationCanceledException ex) when (!ct.IsCancellationRequested && ex.InnerException is TimeoutException)
             {
+                if (i >= RetryDelays.Length) throw new TimeoutException("Transcription timed out.", ex);
                 await Task.Delay(RetryDelays[i], ct);
+            }
+            catch (HttpRequestException ex) when (i < RetryDelays.Length &&
+                (ex.StatusCode is null or HttpStatusCode.RequestTimeout or HttpStatusCode.TooManyRequests
+                    or HttpStatusCode.InternalServerError or HttpStatusCode.BadGateway
+                    or HttpStatusCode.ServiceUnavailable or HttpStatusCode.GatewayTimeout))
+            {
+                var delay = RetryDelays[i];
+                if (ex is TranscriptionException { RetryAfter: { } wait } && wait > delay)
+                {
+                    if (wait > TimeSpan.FromSeconds(30)) throw;
+                    delay = wait;
+                }
+                await Task.Delay(delay, ct);
             }
         }
     }

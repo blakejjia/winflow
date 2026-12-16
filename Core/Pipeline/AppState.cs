@@ -269,6 +269,7 @@ public class AppState : IDisposable
             visionTask = _contextVisionTask;
             generation = _runGeneration;
         }
+        var speechSeconds = Stopwatch.GetElapsedTime(_recordingStartTimestamp).TotalSeconds;
         PhaseChanged?.Invoke(PipelinePhase.Transcribing);
 
         _ = Task.Run(async () =>
@@ -309,7 +310,9 @@ public class AppState : IDisposable
                         ErrorMessage = "No transcript came back — check your API key in Settings, then retry.",
                         AudioFilePath = audioPath
                     });
-                    HandleError("No transcript came back — your recording is saved in History for retry.", generation);
+                    var missingKey = string.IsNullOrWhiteSpace(Settings.TranscriptionApiKey) && string.IsNullOrWhiteSpace(Settings.GroqApiKey);
+                    HandleError((missingKey ? "Add a transcription API key in Settings." : "No transcript came back.") +
+                        (audioPath != null ? " Recording saved in History for retry." : " Recording could not be saved."), generation);
                     return;
                 }
 
@@ -404,7 +407,7 @@ public class AppState : IDisposable
 
                 // Text Injection
                 Phase = PipelinePhase.Inserting;
-                bool injected = await _textInjector.InjectTextAsync(cleanedText, pressEnterAfter);
+                bool injected = await _textInjector.InjectTextAsync(cleanedText, pressEnterAfter, target: snapshot?.Hwnd ?? IntPtr.Zero, ct: ct);
                 if (!injected)
                 {
                     AddHistory(new PipelineHistoryItem
@@ -427,7 +430,7 @@ public class AppState : IDisposable
                     CleanedText = cleanedText,
                     SelectedText = selectedText,
                     ContextSummary = contextSummary,
-                    DurationSeconds = sw.Elapsed.TotalSeconds,
+                    DurationSeconds = speechSeconds,
                     LatencyMs = sw.ElapsedMilliseconds,
                     IsCommandMode = !string.IsNullOrWhiteSpace(selectedText)
                 };
@@ -438,7 +441,7 @@ public class AppState : IDisposable
                 Phase = PipelinePhase.Feedback;
                 await Task.Delay(300);
             }
-            catch (OperationCanceledException)
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {
                 // User pressed Escape or a new run superseded this one; not an error.
             }
@@ -455,7 +458,7 @@ public class AppState : IDisposable
                     AudioFilePath = audioPath
                 });
                 HandleError(audioPath != null
-                    ? "Transcription failed after 3 tries — recording saved in History, retry from there."
+                    ? $"{ex.Message} Recording saved in History for retry."
                     : $"Pipeline error: {ex.Message}", generation);
             }
             finally

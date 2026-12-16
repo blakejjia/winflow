@@ -26,8 +26,11 @@ public class UsageStats
     public double TotalSpeechSeconds { get; set; }
     public List<string> ActiveDays { get; set; } = new(); // yyyy-MM-dd, local time
 
+    public long? TimedWords { get; set; }
+    public long ChineseCharacters { get; set; }
+    public bool UsesCharacters => ChineseCharacters > (TimedWords ?? TotalWords) / 2;
     public int WordsPerMinute =>
-        TotalSpeechSeconds > 30 ? (int)Math.Round(TotalWords / (TotalSpeechSeconds / 60.0)) : 0;
+        TotalSpeechSeconds > 30 ? (int)Math.Round((TimedWords ?? TotalWords) / (TotalSpeechSeconds / 60.0)) : 0;
 
     /// <summary>Consecutive days with at least one dictation, ending today or yesterday.</summary>
     public int CurrentStreak
@@ -89,6 +92,12 @@ public class LocalHistoryStore : IHistoryStore
             {
                 _items = doc.Items ?? new();
                 _stats = doc.Stats ?? new();
+                // Older versions measured processing latency. Keep lifetime counts only.
+                if (_stats.TimedWords == null)
+                {
+                    _stats.TimedWords = 0;
+                    _stats.TotalSpeechSeconds = 0;
+                }
             }
         }
         catch
@@ -108,8 +117,15 @@ public class LocalHistoryStore : IHistoryStore
             if (string.IsNullOrEmpty(item.ErrorMessage))
             {
                 _stats.TotalRuns++;
-                _stats.TotalWords += CountWords(item.CleanedText);
-                _stats.TotalSpeechSeconds += Math.Max(0, item.DurationSeconds);
+                var words = CountWords(item.CleanedText);
+                _stats.TotalWords += words;
+                _stats.TimedWords ??= 0;
+                if (item.DurationSeconds > 0)
+                {
+                    _stats.TimedWords += words;
+                    _stats.ChineseCharacters += item.CleanedText.Count(c => c is >= '\u4e00' and <= '\u9fff');
+                    _stats.TotalSpeechSeconds += item.DurationSeconds;
+                }
                 var today = item.Timestamp.ToLocalTime().ToString("yyyy-MM-dd");
                 if (!_stats.ActiveDays.Contains(today))
                 {

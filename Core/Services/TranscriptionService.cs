@@ -64,11 +64,21 @@ public class TranscriptionService : ITranscriptionService
 
         request.Content = content;
 
-        var response = await _httpClient.SendAsync(request, ct);
+        using var response = await _httpClient.SendAsync(request, ct);
         if (!response.IsSuccessStatusCode)
         {
-            var err = await response.Content.ReadAsStringAsync(ct);
-            throw new HttpRequestException($"Transcription failed with status {response.StatusCode}: {err}");
+            var hint = (int)response.StatusCode switch
+            {
+                400 => "Check the transcription model and request settings.",
+                401 => "Check your transcription API key.",
+                403 => "Check provider permissions.",
+                413 => "Recording too large. Try a shorter recording.",
+                429 => "Provider rate limit reached.",
+                _ => "Transcription request failed."
+            };
+            var retry = response.Headers.RetryAfter;
+            var delay = retry?.Delta ?? (retry?.Date - DateTimeOffset.UtcNow);
+            throw new TranscriptionException($"{hint} (HTTP {(int)response.StatusCode})", response.StatusCode, delay);
         }
 
         var json = await response.Content.ReadAsStringAsync(ct);

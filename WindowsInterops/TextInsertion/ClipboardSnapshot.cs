@@ -19,6 +19,8 @@ public class ClipboardSnapshot
     /// <summary>True when the clipboard was opened and fully enumerated (may legitimately be empty).</summary>
     public bool CapturedSuccessfully { get; private set; }
 
+    internal uint Sequence { get; private set; }
+
     public static ClipboardSnapshot? Capture()
     {
         var snapshot = new ClipboardSnapshot();
@@ -39,7 +41,8 @@ public class ClipboardSnapshot
                 if (hData == IntPtr.Zero) continue;
 
                 var size = GlobalSize(hData);
-                if (size == 0 || size > 10 * 1024 * 1024) continue; // cap at 10MB per entry
+                if (size > 10 * 1024 * 1024) return null; // Refuse to discard a large format.
+                if (size == 0) continue;
 
                 var ptr = GlobalLock(hData);
                 if (ptr == IntPtr.Zero) continue;
@@ -48,11 +51,10 @@ public class ClipboardSnapshot
                 {
                     if (format == CF_UNICODETEXT)
                     {
-                        var text = Marshal.PtrToStringUni(ptr);
-                        if (text != null)
-                        {
-                            snapshot.Entries.Add(new ClipboardEntry(format, text));
-                        }
+                        var text = Marshal.PtrToStringUni(ptr, checked((int)size / 2));
+                        var end = text.IndexOf('\0');
+                        if (end >= 0) text = text[..end];
+                        snapshot.Entries.Add(new ClipboardEntry(format, text));
                     }
                     else
                     {
@@ -67,12 +69,13 @@ public class ClipboardSnapshot
                 }
             }
 
+            if (snapshot.Entries.Count == 0 && CountClipboardFormats() != 0) return null;
+            snapshot.Sequence = GetClipboardSequenceNumber();
             snapshot.CapturedSuccessfully = true;
         }
         catch
         {
-            // Partial snapshot: restore only what was safely captured.
-            snapshot.CapturedSuccessfully = true;
+            return null;
         }
         finally
         {
@@ -82,16 +85,24 @@ public class ClipboardSnapshot
         return snapshot;
     }
 
-    public void Restore()
+    public void Restore(IntPtr owner = default, uint? expectedSequence = null)
     {
-        if (!CapturedSuccessfully || Entries.Count == 0) return;
-
-        if (!OpenClipboardWithRetry()) return;
-
+        if (!CapturedSuccessfully || owner == IntPtr.Zero || !OpenClipboardWithRetry(owner)) return;
         try
         {
-            EmptyClipboard();
+            if (expectedSequence != GetClipboardSequenceNumber() || !EmptyClipboard()) return;
+            RestoreOpenClipboard();
+        }
+        finally
+        {
+            CloseClipboard();
+        }
+    }
 
+    internal void RestoreOpenClipboard()
+    {
+        try
+        {
             foreach (var entry in Entries)
             {
                 byte[] bytes;
@@ -118,11 +129,13 @@ public class ClipboardSnapshot
         {
             // Ignore restore exceptions
         }
-        finally
-        {
-            CloseClipboard();
-        }
     }
+
+    [DllImport("user32.dll")]
+    private static extern int CountClipboardFormats();
+
+    [DllImport("user32.dll")]
+    private static extern uint GetClipboardSequenceNumber();
 
     /// <summary>
     /// Allocates an HGLOBAL, copies the payload, and hands ownership to the clipboard.
@@ -161,16 +174,16 @@ public class ClipboardSnapshot
         {
             1 /* CF_TEXT */ or 4 /* CF_SYLK */ or 5 /* CF_DIF */ or 6 /* CF_TIFF */
             or 7 /* CF_OEMTEXT */ or 8 /* CF_DIB */ or 13 /* CF_UNICODETEXT */
-            or 15 /* CF_DIBV5 */ or 16 /* CF_LOCALE */ => true,
+            or 15 /* CF_HDROP */ or 16 /* CF_LOCALE */ or 17 /* CF_DIBV5 */ => true,
             _ => format >= 0xC000 // registered clipboard formats are HGLOBAL by convention
         };
     }
 
-    private static bool OpenClipboardWithRetry(int attempts = 5, int delayMs = 15)
+    private static bool OpenClipboardWithRetry(IntPtr owner = default, int attempts = 5, int delayMs = 15)
     {
         for (int i = 0; i < attempts; i++)
         {
-            if (OpenClipboard(IntPtr.Zero)) return true;
+            if (OpenClipboard(owner)) return true;
             Thread.Sleep(delayMs);
         }
         return false;
