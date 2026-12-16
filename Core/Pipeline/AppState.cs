@@ -45,6 +45,10 @@ public class AppState : IDisposable
     private float _audioLevel;
     private int _runGeneration;
     private Task<AppContextSnapshot>? _contextSnapshotTask;
+    private AppWriting _recordingWriting = new();
+    // Used only by the local rule preview. Never serialize an unlisted process name.
+    private volatile string? _lastWritingProcess;
+    public string? LastWritingProcess => Settings.Writing.AdaptStyle ? _lastWritingProcess : null;
     private Task<string>? _contextVisionTask;
     private CancellationTokenSource? _currentCts;
     private TaskCompletionSource? _idleTcs;
@@ -203,6 +207,8 @@ public class AppState : IDisposable
             _currentCts = new CancellationTokenSource();
             ct = _currentCts.Token;
             _phase = PipelinePhase.Recording;
+            _recordingWriting = Settings.Writing;
+            _lastWritingProcess = null;
             _recordingStartTimestamp = Stopwatch.GetTimestamp();
         }
         PhaseChanged?.Invoke(PipelinePhase.Recording);
@@ -259,6 +265,7 @@ public class AppState : IDisposable
         }
 
         CancellationToken ct;
+        AppWriting writing;
         Task<AppContextSnapshot>? snapshotTask;
         Task<string>? visionTask;
         int generation;
@@ -268,6 +275,7 @@ public class AppState : IDisposable
             if (_phase != PipelinePhase.Recording) return;
             _phase = PipelinePhase.Transcribing;
             ct = _currentCts?.Token ?? CancellationToken.None;
+            writing = _recordingWriting;
             snapshotTask = _contextSnapshotTask;
             visionTask = _contextVisionTask;
             generation = _runGeneration;
@@ -284,6 +292,36 @@ public class AppState : IDisposable
             AppContextSnapshot? snapshot = null;
             string? audioPath = null;
             bool keepAudio = false;
+            var transcriptionTimer = new Stopwatch();
+            var cleanupTimer = new Stopwatch();
+            var metrics = new CleanupMetrics();
+            var mode = "Default";
+            var outcome = "TranscriptionFailed";
+
+            void Record(PipelineHistoryItem item)
+            {
+                item.DurationSeconds = speechSeconds;
+                item.LatencyMs = sw.ElapsedMilliseconds;
+                var process = snapshot?.ProcessName ??
+                    (snapshotTask?.IsCompletedSuccessfully == true ? snapshotTask.Result.ProcessName : null);
+                if (writing.AdaptStyle && Settings.Writing.AdaptStyle &&
+                    !AppWriting.IsExcluded(process, Settings.ScreenExclusions))
+                    _lastWritingProcess = process;
+                if (writing.SaveUsage && Settings.Writing.SaveUsage &&
+                    writing.Resolve(process, Settings.ScreenExclusions).App is { } app)
+                {
+                    item.Usage = new DictationUsage
+                    {
+                        App = app, Mode = mode, Outcome = outcome,
+                        Words = outcome == "Completed" ? LocalHistoryStore.CountWords(item.DisplayText) : 0,
+                        TranscriptionMs = transcriptionTimer.ElapsedMilliseconds,
+                        CleanupMs = cleanupTimer.ElapsedTicks > 0 ? cleanupTimer.ElapsedMilliseconds : null,
+                        CleanupModel = metrics.Model, PromptTokens = metrics.PromptTokens,
+                        CompletionTokens = metrics.CompletionTokens
+                    };
+                }
+                AddHistory(item);
+            }
 
             try
             {
@@ -298,7 +336,9 @@ public class AppState : IDisposable
                 audioPath = _pendingAudio.Save(wav);
 
                 // Audio Transcription (retries transient server failures internally)
-                rawTranscript = await _transcriptionService.TranscribeAsync(wav, Settings.TranscriptionLanguage, ct);
+                transcriptionTimer.Start();
+                try { rawTranscript = await _transcriptionService.TranscribeAsync(wav, Settings.TranscriptionLanguage, ct); }
+                finally { transcriptionTimer.Stop(); }
                 if (ct.IsCancellationRequested)
                 {
                     return;
@@ -308,7 +348,7 @@ public class AppState : IDisposable
                     // Empty can mean silence, but also a missing key or a bad
                     // response. Keep the audio and leave a retryable trace.
                     keepAudio = true;
-                    AddHistory(new PipelineHistoryItem
+                    Record(new PipelineHistoryItem
                     {
                         ErrorMessage = "No transcript came back — check your API key in Settings, then retry.",
                         AudioFilePath = audioPath
@@ -336,12 +376,17 @@ public class AppState : IDisposable
                     NoticeRaised?.Invoke(PipelineNotice.TargetElevated);
                 }
 
+                outcome = "CleanupFailed";
+                var style = Settings.Writing.AdaptStyle && string.IsNullOrWhiteSpace(selectedText)
+                    ? writing.Resolve(snapshot?.ProcessName, Settings.ScreenExclusions).Style : WritingStyle.Default;
+                mode = string.IsNullOrWhiteSpace(selectedText) ? style.ToString() : "Edit";
                 bool pressEnterAfter = Settings.PressEnterAfterDictation;
 
                 // Check Voice Macros (local bypass)
                 var macroPayload = VoiceMacroMatcher.Match(rawTranscript, Settings.VoiceMacros);
                 if (macroPayload != null)
                 {
+                    mode = "Snippet";
                     cleanedText = macroPayload;
                 }
                 else
@@ -350,7 +395,7 @@ public class AppState : IDisposable
                     if (string.IsNullOrWhiteSpace(Settings.GroqApiKey))
                     {
                         keepAudio = true;
-                        AddHistory(new PipelineHistoryItem
+                        Record(new PipelineHistoryItem
                         {
                             RawTranscript = rawTranscript,
                             ErrorMessage = "No API key yet — add one in Settings, then retry.",
@@ -385,13 +430,14 @@ public class AppState : IDisposable
 
                     ct.ThrowIfCancellationRequested();
                     Phase = PipelinePhase.Polishing;
-                    // LLM Cleanup
-                    cleanedText = await _postProcessingService.CleanupTranscriptAsync(
-                        rawTranscript,
-                        contextSummary,
-                        Settings.CustomVocabulary,
-                        selectedText,
-                        ct);
+                    cleanupTimer.Start();
+                    try
+                    {
+                        cleanedText = await _postProcessingService.CleanupTranscriptAsync(
+                            rawTranscript, contextSummary, Settings.CustomVocabulary, selectedText,
+                            ct, style, metrics);
+                    }
+                    finally { cleanupTimer.Stop(); }
                 }
 
                 if (ct.IsCancellationRequested)
@@ -401,7 +447,7 @@ public class AppState : IDisposable
                 if (string.IsNullOrWhiteSpace(cleanedText))
                 {
                     keepAudio = true;
-                    AddHistory(new PipelineHistoryItem
+                    Record(new PipelineHistoryItem
                     {
                         RawTranscript = rawTranscript,
                         ErrorMessage = "Cleanup returned no text — retry from here.",
@@ -412,11 +458,12 @@ public class AppState : IDisposable
                 }
 
                 // Text Injection
+                outcome = "PasteFailed";
                 Phase = PipelinePhase.Inserting;
                 bool injected = await _textInjector.InjectTextAsync(cleanedText, pressEnterAfter, target: snapshot?.Hwnd ?? IntPtr.Zero, ct: ct);
                 if (!injected)
                 {
-                    AddHistory(new PipelineHistoryItem
+                    Record(new PipelineHistoryItem
                     {
                         RawTranscript = rawTranscript,
                         CleanedText = cleanedText,
@@ -436,12 +483,11 @@ public class AppState : IDisposable
                     CleanedText = cleanedText,
                     SelectedText = selectedText,
                     ContextSummary = contextSummary,
-                    DurationSeconds = speechSeconds,
-                    LatencyMs = sw.ElapsedMilliseconds,
                     IsCommandMode = !string.IsNullOrWhiteSpace(selectedText)
                 };
 
-                AddHistory(historyItem);
+                outcome = "Completed";
+                Record(historyItem);
                 RunCompleted?.Invoke(historyItem);
 
                 Phase = PipelinePhase.Feedback;
@@ -456,7 +502,7 @@ public class AppState : IDisposable
                 // Automatic retries are exhausted. Keep the audio on disk and leave
                 // a history entry so the user can retry manually instead of re-speaking.
                 keepAudio = true;
-                AddHistory(new PipelineHistoryItem
+                Record(new PipelineHistoryItem
                 {
                     RawTranscript = rawTranscript,
                     CleanedText = cleanedText,
@@ -602,7 +648,10 @@ public class AppState : IDisposable
             else if (!string.IsNullOrWhiteSpace(Settings.GroqApiKey))
             {
                 cleaned = await _postProcessingService.CleanupTranscriptAsync(
-                    raw, "Manual retry of a saved recording.", Settings.CustomVocabulary, null, ct);
+                    raw, "Manual retry of a saved recording.", Settings.CustomVocabulary, null, ct,
+                    Settings.Writing.AdaptStyle && item.Usage is { } usage &&
+                    !AppWriting.IsExcluded(usage.App, Settings.ScreenExclusions) &&
+                    Enum.TryParse<WritingStyle>(usage.Mode, out var prior) ? prior : WritingStyle.Default);
                 if (string.IsNullOrWhiteSpace(cleaned)) cleaned = raw;
             }
             else
@@ -638,6 +687,7 @@ public class AppState : IDisposable
     {
         if (Phase != PipelinePhase.Idle) throw new InvalidOperationException("Finish dictation before clearing history.");
         var cutoff = DateTime.UtcNow;
+        _lastWritingProcess = null;
         lock (_historyLock) _history.Clear();
         if (_historyStore != null) await _historyStore.ApplyRetentionAsync(0, clear: true);
         _pendingAudio.ClearDictations(cutoff);
@@ -648,6 +698,8 @@ public class AppState : IDisposable
         var previousRetention = Settings.HistoryRetentionDays;
         await _settingsService.SaveSettingsAsync(settings);
         _settingsProvider.Current = settings;
+        if (!settings.Writing.AdaptStyle || AppWriting.IsExcluded(_lastWritingProcess, settings.ScreenExclusions))
+            _lastWritingProcess = null;
         if (_historyStore != null && previousRetention != settings.HistoryRetentionDays && settings.HistoryRetentionDays is 7 or 30 or 90)
         {
             await _historyStore.ApplyRetentionAsync(settings.HistoryRetentionDays);

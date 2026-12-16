@@ -80,8 +80,11 @@ public class AppStatePipelineTests
         public string CleanedText { get; set; } = "Hello, world from mock.";
         public int FailuresBeforeSuccess { get; set; }
         public int CallCount;
-        public Task<string> CleanupTranscriptAsync(string rawTranscript, string contextSummary, string customVocabulary, string? selectedText = null, CancellationToken ct = default)
+        public WritingStyle LastStyle { get; private set; }
+        public Task<string> CleanupTranscriptAsync(string rawTranscript, string contextSummary, string customVocabulary, string? selectedText = null,
+            CancellationToken ct = default, WritingStyle style = WritingStyle.Default, CleanupMetrics? metrics = null)
         {
+            LastStyle = style;
             Interlocked.Increment(ref CallCount);
             if (CallCount <= FailuresBeforeSuccess)
                 throw new HttpRequestException("Post-processing failed with status InternalServerError");
@@ -145,6 +148,9 @@ public class AppStatePipelineTests
 
         var phases = new List<PipelinePhase>();
         appState.PhaseChanged += phases.Add;
+        appState.Settings.Writing.AdaptStyle = true;
+        appState.Settings.Writing.SaveUsage = true;
+        context.Snapshot.ProcessName = "code";
         context.Snapshot.Hwnd = new IntPtr(123);
         // 1. User holds CapsLock down
         hook.Trigger(ShortcutAction.HoldStarted);
@@ -163,6 +169,14 @@ public class AppStatePipelineTests
         Assert.Contains(PipelinePhase.Polishing, phases);
         Assert.True(phases.IndexOf(PipelinePhase.Polishing) < phases.IndexOf(PipelinePhase.Inserting));
         Assert.Equal(new IntPtr(123), injector.Target);
+        Assert.Equal("code", appState.LastWritingProcess);
+        Assert.Equal(WritingStyle.Code, post.LastStyle);
+        var usage = Assert.IsType<DictationUsage>(appState.History[0].Usage);
+        Assert.Equal("Code", usage.App);
+        Assert.Equal("Code", usage.Mode);
+        Assert.Equal("Completed", usage.Outcome);
+        Assert.Equal(4, usage.Words);
+        Assert.True(appState.History[0].Matches("CODE"));
         Assert.False(Assert.Single(appState.History).HasError);
         Assert.True(appState.History[0].DurationSeconds >= 0.15);
         Assert.Empty(Directory.Exists(temp.Dir) ? Directory.GetFiles(temp.Dir, "*.wav") : Array.Empty<string>());
@@ -339,6 +353,8 @@ public class AppStatePipelineTests
         await appState.WaitForIdleAsync(5000);
 
         Assert.Equal("test@winflow.dev", injector.InjectedText);
+        Assert.Null(appState.LastWritingProcess);
+        Assert.Null(Assert.Single(appState.History).Usage);
     }
 
     [Fact]

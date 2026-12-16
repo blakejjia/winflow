@@ -26,31 +26,81 @@ public partial class SettingsPanel : System.Windows.Controls.UserControl
     private bool _autostartLoadedState;
     private IReadOnlyList<ModelInfo> _models = Array.Empty<ModelInfo>();
     private bool _modelsLoading;
+    private readonly Dictionary<WritingStyle, System.Windows.Controls.TextBox> _styleBoxes = new();
 
     public SettingsPanel(AppState appState, HttpClient httpClient)
     {
         InitializeComponent();
         _appState = appState;
         _httpClient = httpClient;
+        foreach (var style in Enum.GetValues<WritingStyle>().Where(s => s != WritingStyle.Default))
+        {
+            var row = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
+            row.Children.Add(new System.Windows.Controls.TextBlock
+            {
+                Text = style.ToString(), Width = 90, VerticalAlignment = VerticalAlignment.Center,
+                ToolTip = AppWriting.Instruction(style)
+            });
+            var box = new Wpf.Ui.Controls.TextBox { TextWrapping = TextWrapping.Wrap, MinHeight = 34 };
+            System.Windows.Automation.AutomationProperties.SetName(box, style + " applications");
+            box.TextChanged += PreviewRule_Changed;
+            _styleBoxes[style] = box;
+            row.Children.Add(box);
+            StyleRows.Children.Add(row);
+        }
         Loaded += OnPanelLoaded;
     }
 
-    /// <summary>Shows one pane by tag: General / System / Ai / Privacy.</summary>
+    /// <summary>Shows one pane by tag: General / System / Ai / Writing / Privacy.</summary>
     public void ShowPane(string tag)
     {
-        foreach (var pane in new[] { PaneGeneral, PaneSystem, PaneAi, PanePrivacy })
+        foreach (var pane in new[] { PaneGeneral, PaneSystem, PaneAi, PaneWriting, PanePrivacy })
         {
             pane.Visibility = pane.Name == $"Pane{tag}" ? Visibility.Visible : Visibility.Collapsed;
         }
+        if (tag == "Writing") RefreshAppUsage();
+        if (tag == "Ai" && IsLoaded && _models.Count == 0 && !_modelsLoading)
+            _ = RefreshModelsAsync(quiet: true);
     }
 
     private void OnPanelLoaded(object sender, RoutedEventArgs e)
     {
         LoadSettingsIntoUi();
-        if (_models.Count == 0 && !_modelsLoading)
+        if (PaneAi.Visibility == Visibility.Visible && _models.Count == 0 && !_modelsLoading)
         {
             _ = RefreshModelsAsync(quiet: true);
         }
+    }
+
+    private AppWriting ReadWriting() => new()
+    {
+        AdaptStyle = AdaptStyleBox.IsChecked == true,
+        SaveUsage = SaveUsageBox.IsChecked == true,
+        Apps = _styleBoxes.ToDictionary(pair => pair.Key, pair => pair.Value.Text.Trim())
+    };
+
+    private void PreviewRule_Changed(object sender, TextChangedEventArgs e)
+    {
+        if (_loadingSettings || MatchResult == null || ExclusionsBox == null) return;
+        var process = AppWriting.Names(TestProcess.Text).FirstOrDefault();
+        var rules = ReadWriting();
+        rules.AdaptStyle = true; // Preview even before the user opts in.
+        MatchResult.Text = process == null ? "" : AppWriting.IsExcluded(process, ExclusionsBox.Text)
+            ? "Excluded" : rules.Resolve(process, ExclusionsBox.Text).Style.ToString();
+    }
+
+    internal void RefreshAppUsage()
+    {
+        LastAppText.Text = _appState.LastWritingProcess is { } process
+            ? $"Last detected app  ·  {process}.exe"
+            : "Enable style matching and dictate in an app to see its process name here.";
+        var items = _appState.HistoryStore?.Recent ?? _appState.History;
+        var rows = items.Select(i => i.Usage).OfType<DictationUsage>()
+            .GroupBy(u => u.App, StringComparer.OrdinalIgnoreCase)
+            .OrderByDescending(g => g.Count()).Take(5)
+            .Select(g => $"{g.Key}    ·    {g.Count(u => u.Outcome == "Completed")} of {g.Count()} completed    ·    {g.Sum(u => u.Words):N0} words");
+        var summary = string.Join(Environment.NewLine, rows);
+        AppUsageSummary.Text = summary.Length > 0 ? summary : "No app usage saved yet.";
     }
 
     // ---------- load / save ----------
@@ -107,6 +157,10 @@ public partial class SettingsPanel : System.Windows.Controls.UserControl
             PreserveClipboardCheckBox.IsChecked = s.PreserveClipboard;
             ContextCaptureCheckBox.IsChecked = s.ContextCaptureEnabled;
             ExclusionsBox.Text = s.ScreenExclusions;
+            AdaptStyleBox.IsChecked = s.Writing.AdaptStyle;
+            SaveUsageBox.IsChecked = s.Writing.SaveUsage;
+            foreach (var (style, box) in _styleBoxes)
+                box.Text = s.Writing.Apps.GetValueOrDefault(style, "");
             RetentionBox.SelectedIndex = s.HistoryRetentionDays switch { 7 => 1, 30 => 2, 90 => 3, _ => 0 };
             PauseGamesCheckBox.IsChecked = s.PauseInFullscreenGames;
 
@@ -181,7 +235,7 @@ public partial class SettingsPanel : System.Windows.Controls.UserControl
         {
             System.Windows.MessageBox.Show("Could not finish clearing data. " + ex.Message);
         }
-        finally { HistoryChanged?.Invoke(); }
+        finally { RefreshAppUsage(); HistoryChanged?.Invoke(); }
     }
 
     /// <summary>Invoked by MainWindow's footer Save button while a settings pane is shown.</summary>
@@ -196,6 +250,14 @@ public partial class SettingsPanel : System.Windows.Controls.UserControl
                 "Shorten history retention", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
         s.HistoryRetentionDays = days;
         s.ScreenExclusions = ExclusionsBox.Text.Trim();
+        s.Writing = ReadWriting();
+        var duplicate = s.Writing.Apps.Values.SelectMany(AppWriting.Names)
+            .GroupBy(name => name, StringComparer.OrdinalIgnoreCase).FirstOrDefault(group => group.Count() > 1);
+        if (duplicate != null)
+        {
+            System.Windows.MessageBox.Show($"Use {duplicate.Key} only once in App writing.");
+            return;
+        }
         if ((!current.ContextCaptureEnabled || current.ApiBaseUrl != BaseUrlBox.Text.Trim()) && ContextCaptureCheckBox.IsChecked == true &&
             System.Windows.MessageBox.Show(Window.GetWindow(this),
                 $"When dictation starts, WinFlow can send a screenshot, app name, window title and selected text to {BaseUrlBox.Text.Trim()}. This may include sensitive information. Allow screen context?",
@@ -224,6 +286,7 @@ public partial class SettingsPanel : System.Windows.Controls.UserControl
             System.Windows.MessageBox.Show("Could not finish saving settings or updating history. " + ex.Message);
             return;
         }
+        RefreshAppUsage();
         HistoryChanged?.Invoke();
         _appState.ApplyShortcutSettings();
 
@@ -266,10 +329,10 @@ public partial class SettingsPanel : System.Windows.Controls.UserControl
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", key);
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
 
-            var response = await _httpClient.SendAsync(request, cts.Token);
+            using var response = await _httpClient.SendAsync(request, cts.Token);
             if (response.IsSuccessStatusCode)
             {
-                ShowSnackbar("Connected", "The key and endpoint work. You're ready to dictate.", ControlAppearance.Success, SymbolRegular.CheckmarkCircle24);
+                ShowSnackbar("Connected", "Model catalog reachable. Audio and chat requests were not tested.", ControlAppearance.Success, SymbolRegular.CheckmarkCircle24);
             }
             else
             {
@@ -305,8 +368,7 @@ public partial class SettingsPanel : System.Windows.Controls.UserControl
             var preview = new AppSettings
             {
                 ApiBaseUrl = BaseUrlBox.Text.Trim(),
-                GroqApiKey = _currentApiKey.Trim(),
-                TranscriptionApiKey = _appState.Settings.TranscriptionApiKey
+                GroqApiKey = _currentApiKey.Trim()
             };
             var catalog = new ModelCatalogService(_httpClient, new FixedSettingsProvider(preview));
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(15));
@@ -314,7 +376,7 @@ public partial class SettingsPanel : System.Windows.Controls.UserControl
 
             if (_models.Count > 0)
             {
-                ModelsStatusText.Text = $"{_models.Count} models available — start typing or open the list to pick one.";
+                ModelsStatusText.Text = $"{_models.Count} models · {_models.Count(m => m.Kind == ModelKind.Transcription)} transcription · {_models.Count(m => m.Kind == ModelKind.Vision)} vision. Suggestions use metadata or model names.";
                 PopulateModelSuggestions();
                 if (!quiet)
                 {

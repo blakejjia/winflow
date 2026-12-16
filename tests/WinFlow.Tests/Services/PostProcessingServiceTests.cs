@@ -23,7 +23,11 @@ public class PostProcessingServiceTests
                 LastRequestBody = await request.Content.ReadAsStringAsync(cancellationToken);
             }
 
-            var json = $"{{\"choices\":[{{\"message\":{{\"content\":\"{ResponseContent}\"}}}}]}}";
+            var json = System.Text.Json.JsonSerializer.Serialize(new
+            {
+                choices = new[] { new { message = new { content = ResponseContent } } },
+                usage = new { prompt_tokens = 101, completion_tokens = 8 }
+            });
             return new HttpResponseMessage(HttpStatusCode.OK)
             {
                 Content = new StringContent(json, Encoding.UTF8, "application/json")
@@ -43,12 +47,17 @@ public class PostProcessingServiceTests
         };
 
         var service = new PostProcessingService(httpClient, settings);
-        var result = await service.CleanupTranscriptAsync("um hello world", "User is editing code", "WinFlow", null, CancellationToken.None);
+        var metrics = new CleanupMetrics();
+        var result = await service.CleanupTranscriptAsync("um hello world", "", "WinFlow", null,
+            CancellationToken.None, WritingStyle.Code, metrics);
+        Assert.Equal(101, metrics.PromptTokens);
+        Assert.Equal(8, metrics.CompletionTokens);
+        Assert.Equal(settings.PostProcessingModel, metrics.Model);
 
         Assert.Equal("Cleaned transcript text.", result);
         Assert.Contains("RAW_TRANSCRIPTION", mockHandler.LastRequestBody);
         Assert.Contains("um hello world", mockHandler.LastRequestBody);
-        Assert.Contains("User is editing code", mockHandler.LastRequestBody);
+        Assert.Contains("code identifiers", mockHandler.LastRequestBody);
         Assert.Contains("WinFlow", mockHandler.LastRequestBody);
     }
 
@@ -64,7 +73,8 @@ public class PostProcessingServiceTests
         };
 
         var service = new PostProcessingService(httpClient, settings);
-        var result = await service.CleanupTranscriptAsync("make this shorter", "User in editor", "", "A very long sentence here.", CancellationToken.None);
+        var result = await service.CleanupTranscriptAsync("make this shorter", "User in editor", "", "A very long sentence here.", CancellationToken.None, WritingStyle.Chat);
+        Assert.DoesNotContain("Writing preference", mockHandler.LastRequestBody);
 
         Assert.Equal("Shortened text", result);
         Assert.Contains("SELECTED_TEXT", mockHandler.LastRequestBody);

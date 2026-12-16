@@ -9,7 +9,8 @@ public enum ModelKind
     Unknown,
     Transcription,
     Chat,
-    Vision
+    Vision,
+    Unsupported
 }
 
 public record ModelInfo(string Id, ModelKind Kind);
@@ -25,8 +26,7 @@ public interface IModelCatalogService
 
 /// <summary>
 /// Lists models from the live endpoint so users pick instead of type.
-/// The OpenAI /models payload has no capability field, so kinds are inferred
-/// from well-known id patterns; unknown models stay selectable everywhere.
+/// Prefer provider modality metadata where available. Name-based suggestions are estimates.
 /// </summary>
 public class ModelCatalogService : IModelCatalogService
 {
@@ -42,9 +42,8 @@ public class ModelCatalogService : IModelCatalogService
     public async Task<IReadOnlyList<ModelInfo>> GetModelsAsync(CancellationToken ct = default)
     {
         var settings = _settingsProvider.Current;
-        var apiKey = !string.IsNullOrWhiteSpace(settings.TranscriptionApiKey)
-            ? settings.TranscriptionApiKey
-            : settings.GroqApiKey;
+        // This request goes to the main endpoint, never send a separate transcription secret.
+        var apiKey = settings.GroqApiKey;
         var baseUrl = settings.ApiBaseUrl.TrimEnd('/');
 
         if (string.IsNullOrWhiteSpace(baseUrl))
@@ -82,13 +81,13 @@ public class ModelCatalogService : IModelCatalogService
 
             foreach (var item in data.EnumerateArray())
             {
-                if (!item.TryGetProperty("id", out var idProp))
+                if (item.ValueKind != JsonValueKind.Object || !item.TryGetProperty("id", out var idProp) || idProp.ValueKind != JsonValueKind.String)
                     continue;
                 var id = idProp.GetString();
                 if (string.IsNullOrWhiteSpace(id))
                     continue;
 
-                models.Add(new ModelInfo(id, Classify(id)));
+                models.Add(new ModelInfo(id, DeclaredKind(item) ?? Classify(id)));
             }
         }
         catch
@@ -101,9 +100,28 @@ public class ModelCatalogService : IModelCatalogService
             .ToList();
     }
 
+    private static ModelKind? DeclaredKind(JsonElement model)
+    {
+        var source = model.TryGetProperty("architecture", out var arch) && arch.ValueKind == JsonValueKind.Object
+            ? arch : model;
+        static bool Has(JsonElement values, string name) =>
+            values.EnumerateArray().Any(v => v.ValueKind == JsonValueKind.String &&
+                string.Equals(v.GetString(), name, StringComparison.OrdinalIgnoreCase));
+        if (source.TryGetProperty("output_modalities", out var outputs) && outputs.ValueKind == JsonValueKind.Array &&
+            outputs.GetArrayLength() > 0 && !Has(outputs, "text")) return ModelKind.Unsupported;
+        if (!source.TryGetProperty("input_modalities", out var inputs) || inputs.ValueKind != JsonValueKind.Array) return null;
+        if (Has(inputs, "image")) return ModelKind.Vision;
+        if (Has(inputs, "audio") && !Has(inputs, "text")) return ModelKind.Transcription;
+        if (Has(inputs, "text")) return ModelKind.Chat;
+        return null;
+    }
+
     internal static ModelKind Classify(string id)
     {
         var lower = id.ToLowerInvariant();
+
+        if (lower.Contains("tts") || lower.Contains("embedding") || lower.Contains("rerank"))
+            return ModelKind.Unsupported;
 
         if (lower.Contains("whisper") || lower.Contains("transcribe") || lower.Contains("distil-whisper"))
             return ModelKind.Transcription;

@@ -170,6 +170,7 @@ public partial class MainWindow : FluentWindow
         {
             RefreshHome();
             RefreshHistory();
+            _settingsPanel?.RefreshAppUsage();
         });
     }
 
@@ -797,6 +798,7 @@ public partial class MainWindow : FluentWindow
         ("General", "General"),
         ("System", "System"),
         ("Ai", "AI & models"),
+        ("Writing", "App writing"),
         ("Privacy", "Privacy")
     };
 

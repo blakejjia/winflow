@@ -15,8 +15,17 @@ public class PrivacyTests
         Assert.False(new AppSettings().ContextCaptureEnabled);
         var settings = JsonSerializer.Deserialize<AppSettings>("""{"ContextCaptureEnabled":true}""")!;
         Assert.False(settings.ContextCaptureEnabled);
+        Assert.Equal((null, WritingStyle.Default), settings.Writing.Resolve("Code", ""));
+        settings.Writing.AdaptStyle = true;
+        settings.Writing.Apps[WritingStyle.Chat] = " MyMessenger.exe ";
+        Assert.Equal(WritingStyle.Chat, settings.Writing.Resolve("mymessenger", "").Style);
+        Assert.Null(settings.Writing.Resolve("MyMessenger", "mymessenger.exe").App);
+        Assert.Equal("Other", settings.Writing.Resolve("private-app", "").App);
         settings.ContextCaptureEnabled = true;
-        Assert.True(JsonSerializer.Deserialize<AppSettings>(JsonSerializer.Serialize(settings))!.ContextCaptureEnabled);
+        var saved = JsonSerializer.Deserialize<AppSettings>(JsonSerializer.Serialize(settings))!;
+        Assert.True(saved.ContextCaptureEnabled);
+        Assert.False(saved.Writing.SaveUsage);
+        Assert.Equal(WritingStyle.Chat, saved.Writing.Resolve("MyMessenger", "").Style);
     }
 
     [Theory]

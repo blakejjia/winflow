@@ -255,7 +255,7 @@
                             <ComboBoxItem Content="Completed"/>
                             <ComboBoxItem Content="Needs attention"/>
                         </ComboBox>
-                        <ui:TextBox x:Name="HistoryQuery" PlaceholderText="Search original and polished text"
+                        <ui:TextBox x:Name="HistoryQuery" PlaceholderText="Search text or app"
                                     AutomationProperties.Name="Search history" TextChanged="HistoryQuery_Changed"/>
                     </DockPanel>
                     <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
@@ -278,7 +278,7 @@
                                                                FontSize="12" Foreground="{DynamicResource TextFillColorTertiaryBrush}" Margin="0,1,0,0"/>
                                                 </StackPanel>
                                                 <StackPanel Grid.Column="1" Margin="0,0,8,0">
-                                                    <TextBlock Text="{Binding StatusLabel}" FontSize="12" FontWeight="SemiBold"
+                                                    <TextBlock Text="{Binding StatusLabel}" TextWrapping="Wrap" FontSize="12" FontWeight="SemiBold"
                                                                Margin="0,0,0,6">
                                                         <TextBlock.Style>
                                                             <Style TargetType="TextBlock">
@@ -822,6 +822,15 @@
                                     </StackPanel>
                                 </Grid>
                             </ui:CardAction>
+                            <ui:CardAction Margin="0,0,0,8" Click="SettingsCategory_Click" Tag="Writing">
+                                <DockPanel>
+                                    <ui:SymbolIcon Symbol="TextEditStyle24" FontSize="20" Margin="4,0,16,0" VerticalAlignment="Center"/>
+                                    <StackPanel>
+                                        <TextBlock Text="App writing" Style="{StaticResource SettingTitleTextStyle}"/>
+                                        <TextBlock Text="Match writing styles to apps and review local usage" Style="{StaticResource SettingDescriptionTextStyle}"/>
+                                    </StackPanel>
+                                </DockPanel>
+                            </ui:CardAction>
                             <ui:CardAction Margin="0,0,0,8" Click="SettingsCategory_Click" Tag="Privacy">
                                 <Grid>
                                     <Grid.ColumnDefinitions>
@@ -847,6 +856,7 @@
                             <ui:Button Content="General" Tag="General" Click="SettingsCategory_Click"/>
                             <ui:Button Content="System" Tag="System" Click="SettingsCategory_Click" Margin="8,0,0,0"/>
                             <ui:Button Content="AI &amp; models" Tag="Ai" Click="SettingsCategory_Click" Margin="8,0,0,0"/>
+                            <ui:Button Content="App writing" Tag="Writing" Click="SettingsCategory_Click" Margin="8,0,0,0"/>
                             <ui:Button Content="Privacy" Tag="Privacy" Click="SettingsCategory_Click" Margin="8,0,0,0"/>
                         </StackPanel>
                         <Grid x:Name="SettingsDetailHost"/>

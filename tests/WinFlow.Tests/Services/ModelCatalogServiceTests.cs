@@ -44,7 +44,7 @@ public class ModelCatalogServiceTests
     {
         var handler = new CannedHandler();
         using var http = new HttpClient(handler);
-        var settings = new AppSettings { GroqApiKey = "gsk_synthetic", ApiBaseUrl = "https://api.groq.com/openai/v1/" };
+        var settings = new AppSettings { GroqApiKey = "gsk_synthetic", TranscriptionApiKey = "other-endpoint-only", ApiBaseUrl = "https://api.groq.com/openai/v1/" };
         var service = new ModelCatalogService(http, new FixedSettingsProvider(settings));
 
         var models = await service.GetModelsAsync();
@@ -89,6 +89,8 @@ public class ModelCatalogServiceTests
     public void ForSlot_TranscriptionGetsWhisper_ChatGetsChatAndVision()
     {
         var models = ModelCatalogService.ParseModels(GroqLikePayload);
+        var declared = ModelCatalogService.ParseModels("""{"data":[{"id":"custom","architecture":{"input_modalities":["text","image"]}}]}""");
+        Assert.Equal(ModelKind.Vision, Assert.Single(declared).Kind);
 
         var transcription = ModelCatalogService.ForSlot(models, ModelKind.Transcription).Select(m => m.Id).ToList();
         Assert.Contains("whisper-large-v3", transcription);
@@ -97,7 +99,7 @@ public class ModelCatalogServiceTests
         var chat = ModelCatalogService.ForSlot(models, ModelKind.Chat).Select(m => m.Id).ToList();
         Assert.Contains("openai/gpt-oss-20b", chat);
         Assert.Contains("meta-llama/llama-4-scout-17b-16e-instruct", chat); // vision models chat too
-        Assert.Contains("playai-tts", chat); // unknown kind stays selectable everywhere
+        Assert.DoesNotContain("playai-tts", chat);
         Assert.DoesNotContain("whisper-large-v3", chat);
 
         var vision = ModelCatalogService.ForSlot(models, ModelKind.Vision).Select(m => m.Id).ToList();

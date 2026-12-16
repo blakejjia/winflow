@@ -28,7 +28,7 @@ public class PostProcessingService : IPostProcessingService
         string contextSummary,
         string customVocabulary,
         string? selectedText = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default, WritingStyle style = WritingStyle.Default, CleanupMetrics? metrics = null)
     {
         if (string.IsNullOrWhiteSpace(rawTranscript))
             return string.Empty;
@@ -58,6 +58,8 @@ CUSTOM_VOCABULARY: "{customVocabulary}"
         else
         {
             systemPrompt = PromptTemplates.DefaultSystemPrompt;
+            if (style != WritingStyle.Default)
+                systemPrompt += "\n\nWriting preference (subject to the hard contract): " + AppWriting.Instruction(style);
 
             userMessage = $"""
 RAW_TRANSCRIPTION: "{rawTranscript}"
@@ -76,7 +78,7 @@ CUSTOM_VOCABULARY: "{customVocabulary}"
 
         try
         {
-            return await CallModelAsync(endpoint, apiKey, primaryModel, systemPrompt, userMessage, ct);
+            return await CallModelAsync(endpoint, apiKey, primaryModel, systemPrompt, userMessage, ct, metrics);
         }
         catch (Exception ex) when (!ct.IsCancellationRequested && ex is not OperationCanceledException &&
             ex is not HttpRequestException { StatusCode: System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.Forbidden
@@ -84,7 +86,7 @@ CUSTOM_VOCABULARY: "{customVocabulary}"
         {
             if (!string.Equals(primaryModel, fallbackModel, StringComparison.OrdinalIgnoreCase))
             {
-                return await CallModelAsync(endpoint, apiKey, fallbackModel, systemPrompt, userMessage, ct);
+                return await CallModelAsync(endpoint, apiKey, fallbackModel, systemPrompt, userMessage, ct, metrics);
             }
             throw;
         }
@@ -96,7 +98,7 @@ CUSTOM_VOCABULARY: "{customVocabulary}"
         string model,
         string systemPrompt,
         string userMessage,
-        CancellationToken ct)
+        CancellationToken ct, CleanupMetrics? metrics)
     {
         var payload = new
         {
@@ -127,6 +129,18 @@ CUSTOM_VOCABULARY: "{customVocabulary}"
             .GetProperty("message")
             .GetProperty("content")
             .GetString()?.Trim();
+
+        if (metrics != null)
+        {
+            metrics.Model = model;
+            if (doc.RootElement.TryGetProperty("usage", out var usage) && usage.ValueKind == JsonValueKind.Object)
+            {
+                int? Tokens(string key) => usage.TryGetProperty(key, out var value) &&
+                    value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var count) && count >= 0 ? count : null;
+                metrics.PromptTokens = Tokens("prompt_tokens");
+                metrics.CompletionTokens = Tokens("completion_tokens");
+            }
+        }
 
         if (string.Equals(content, "EMPTY", StringComparison.OrdinalIgnoreCase))
         {

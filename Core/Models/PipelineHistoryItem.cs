@@ -9,6 +9,8 @@ public class PipelineHistoryItem
     public string? SelectedText { get; set; }
     public string? ContextSummary { get; set; }
     public double DurationSeconds { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public DictationUsage? Usage { get; set; }
     public long LatencyMs { get; set; }
     public bool IsCommandMode { get; set; }
     public string? ErrorMessage { get; set; }
@@ -20,10 +22,18 @@ public class PipelineHistoryItem
     public bool HasOriginal => !string.IsNullOrWhiteSpace(RawTranscript) && RawTranscript != DisplayText;
 
     [System.Text.Json.Serialization.JsonIgnore]
-    public string StatusLabel => HasError ? "Needs attention" :
-        LatencyMs > 0 ? $"Completed   ·   {LatencyMs / 1000d:0.0} s processing" : "Completed";
+    public string StatusLabel
+    {
+        get
+        {
+            var status = HasError ? "Needs attention" : Usage is { Outcome: not "Completed" } ? "Recovered" :
+                LatencyMs > 0 ? $"Completed   ·   {LatencyMs / 1000d:0.0} s processing" : "Completed";
+            return Usage == null ? status : $"{status}   ·   {Usage.App}   ·   {Usage.Mode}";
+        }
+    }
 
     public bool Matches(string query) =>
+        Usage?.App.Contains(query, StringComparison.OrdinalIgnoreCase) == true ||
         DisplayText.Contains(query, StringComparison.OrdinalIgnoreCase) ||
         RawTranscript.Contains(query, StringComparison.OrdinalIgnoreCase);
 

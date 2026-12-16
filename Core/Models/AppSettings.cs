@@ -26,6 +26,7 @@ public class AppSettings
     [System.Text.Json.Serialization.JsonPropertyName("ScreenContextOptIn")]
     public bool ContextCaptureEnabled { get; set; }
     public string ScreenExclusions { get; set; } = "1Password, KeePass, KeePassXC, Bitwarden";
+    public AppWriting Writing { get; set; } = new();
     public int HistoryRetentionDays { get; set; }
     public int ContextScreenshotMaxDimension { get; set; } = 1024;
 

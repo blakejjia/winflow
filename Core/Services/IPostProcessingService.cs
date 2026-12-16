@@ -1,3 +1,5 @@
+using WinFlow.Core.Models;
+
 namespace WinFlow.Core.Services;
 
 public interface IPostProcessingService
@@ -7,5 +9,5 @@ public interface IPostProcessingService
         string contextSummary,
         string customVocabulary,
         string? selectedText = null,
-        CancellationToken ct = default);
+        CancellationToken ct = default, WritingStyle style = WritingStyle.Default, CleanupMetrics? metrics = null);
 }

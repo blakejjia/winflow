@@ -227,6 +227,53 @@
                     </StackPanel>
                 </ScrollViewer>
 
+            <ScrollViewer x:Name="PaneWriting" VerticalScrollBarVisibility="Auto" Padding="0,4,16,4">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource PageSubtitleTextStyle}" Margin="0,0,0,14"
+                               Text="WinFlow matches the active process locally when dictation starts. No screenshots, window titles or browser tabs are needed. Privacy exclusions always win."/>
+                    <ui:CardControl Margin="0,0,0,8">
+                        <ui:CardControl.Header>
+                            <StackPanel>
+                                <TextBlock Text="Adapt writing to each app" Style="{StaticResource SettingTitleTextStyle}"/>
+                                <TextBlock Text="Adds a writing preference and shows the last detected process here until exit. Snippets and selection edits keep their own rules." Style="{StaticResource SettingDescriptionTextStyle}"/>
+                            </StackPanel>
+                        </ui:CardControl.Header>
+                        <ui:ToggleSwitch x:Name="AdaptStyleBox" AutomationProperties.Name="Adapt writing to each app"/>
+                    </ui:CardControl>
+                    <ui:CardControl Margin="0,0,0,12">
+                        <ui:CardControl.Header>
+                            <StackPanel>
+                                <TextBlock Text="Save app usage in History" Style="{StaticResource SettingTitleTextStyle}"/>
+                                <TextBlock Text="Save the matched app, style, outcome, timing and cleanup model usage locally. Unlisted apps count as Other. Turning this off stops new entries. Clear existing data in Privacy." Style="{StaticResource SettingDescriptionTextStyle}"/>
+                            </StackPanel>
+                        </ui:CardControl.Header>
+                        <ui:ToggleSwitch x:Name="SaveUsageBox" AutomationProperties.Name="Save app usage in History"/>
+                    </ui:CardControl>
+                    <ui:Card Padding="16" Margin="0,0,0,12">
+                        <StackPanel>
+                            <TextBlock Text="Writing styles" Style="{StaticResource SectionHeaderTextStyle}"/>
+                            <TextBlock Text="Enter process names separated by commas. The .exe suffix is optional. Browsers share one style across all sites." TextWrapping="Wrap" Margin="0,0,0,10"/>
+                            <StackPanel x:Name="StyleRows"/>
+                            <Border Style="{StaticResource CardRowDividerStyle}" Margin="0,6,0,12"/>
+                            <TextBlock x:Name="LastAppText" Margin="0,0,0,8" TextWrapping="Wrap"
+                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                            <DockPanel>
+                                <TextBlock x:Name="MatchResult" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="12,0,0,0"
+                                           FontWeight="SemiBold" Foreground="{DynamicResource FlowAccentBrush}"/>
+                                <ui:TextBox x:Name="TestProcess" PlaceholderText="Preview a rule, e.g. Code.exe"
+                                            AutomationProperties.Name="Preview a process name" TextChanged="PreviewRule_Changed"/>
+                            </DockPanel>
+                        </StackPanel>
+                    </ui:Card>
+                    <ui:Card Padding="16">
+                        <StackPanel>
+                            <TextBlock Text="Recent app usage" Style="{StaticResource SectionHeaderTextStyle}"/>
+                            <TextBlock Text="Top five apps from retained History, up to 200 entries. Counts reflect initial attempts, excluding retries." TextWrapping="Wrap" Margin="0,0,0,10"/>
+                            <TextBlock x:Name="AppUsageSummary" TextWrapping="Wrap" LineHeight="24"/>
+                        </StackPanel>
+                    </ui:Card>
+                </StackPanel>
+            </ScrollViewer>
 <ScrollViewer x:Name="PanePrivacy" VerticalScrollBarVisibility="Auto" Padding="0,4,16,4">
                     <StackPanel HorizontalAlignment="Stretch">
                         <TextBlock Style="{StaticResource PageSubtitleTextStyle}" Margin="0,0,0,20"
@@ -260,9 +307,9 @@
 
                         <ui:Card Padding="16" Margin="0,8,0,0">
                             <StackPanel>
-                                <TextBlock Text="Exclude apps from screen context" FontWeight="Medium"/>
+                                <TextBlock Text="Exclude apps from screen context, styles and app usage" FontWeight="Medium"/>
                                 <TextBlock Text="Comma-separated process names. Dictation audio and transcripts are still processed." TextWrapping="Wrap" Margin="0,4,0,8"/>
-                                <TextBox x:Name="ExclusionsBox" TextWrapping="Wrap" MinHeight="34"/>
+                                <TextBox x:Name="ExclusionsBox" TextChanged="PreviewRule_Changed" TextWrapping="Wrap" MinHeight="34"/>
                             </StackPanel>
                         </ui:Card>
                         <ui:Card Padding="16" Margin="0,8,0,0">

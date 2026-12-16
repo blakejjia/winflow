@@ -87,6 +87,16 @@ Bring your own API key (Groq, OpenAI, Ollama, or any OpenAI-compatible endpoint)
 - **Zero-Latency Snippet Expander**: Speak trigger phrases to instantly expand templates (e.g., *"my email"* → `you@example.com`) without network or AI latency.
 - **Personal Words Dictionary**: Teach WinFlow your specific technical jargon, acronyms, and proper names for 100% spelling precision.
 
+### App writing and local usage
+
+Open **Settings → App writing**. Both options start off and work independently of screen context.
+
+- **Adapt writing to each app** matches the process at the start of dictation. Configure comma-separated names for Chat, Email, Code, Document, Prompt and Notes. Names match exactly, ignoring case and an optional `.exe` suffix. The preview checks unsaved rules. After dictating, the panel shows the last eligible process name in memory to help configure new apps.
+- Normal cleanup sends a fixed style preference. This feature does not send process names, titles, screenshots or URLs. Screen context is a separate permission. Browsers have one rule for all tabs. Snippets and selection edits bypass writing preferences.
+- **Save app usage in History** adds an optional local usage record to each eligible dictation. Only configured names are saved. Other processes are grouped under **Other**. Privacy exclusions suppress both features. Audio and ordinary transcript processing still follow your provider settings.
+- The summary counts initial attempts in retained history, including failures. A manual recovery does not add a second attempt. History holds at most 200 items, subject to the retention period in Privacy. Clearing dictation data removes the associated usage records. Switching off logging stops new records.
+- Usage includes style or mode, initial outcome, successful word count, transcription and cleanup durations, and the cleanup model and token counts when returned. Missing token counts are unknown. These figures exclude vision calls, meeting notes, and manual retries and cannot establish total billing.
+
 ### 🛡️ Privacy & Local Security First
 - **Hardware-Backed Encryption**: Sensitive API keys are protected using **Windows DPAPI** (Data Protection API).
 - **Safe Clipboard Handling**: When enabled, restores supported formats after pasting unless the clipboard has changed.

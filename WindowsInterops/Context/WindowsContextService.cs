@@ -77,9 +77,7 @@ public class WindowsContextService(WinFlow.Core.Services.ISettingsProvider setti
     }
 
     internal static bool IsExcluded(string process, string? exclusions) =>
-        string.IsNullOrWhiteSpace(process) || (exclusions ?? "").Split(',', StringSplitOptions.TrimEntries)
-            .Any(name => name.Equals(process, StringComparison.OrdinalIgnoreCase) ||
-                         name.Equals(process + ".exe", StringComparison.OrdinalIgnoreCase));
+        WinFlow.Core.Models.AppWriting.IsExcluded(process, exclusions);
 
     private static string? TryGetSelectedTextWithUia(uint pid)
     {
