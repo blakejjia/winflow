@@ -5,7 +5,7 @@
 <h1 align="center">WinFlow</h1>
 
 <p align="center">
-  <strong>Native, Privacy-First Speech-to-Text Dictation, In-Place AI Text Transformation & Meeting Intelligence for Windows.</strong>
+  <strong>Hold CapsLock, speak, and release to type in your Windows app.</strong>
 </p>
 
 <p align="center">
@@ -18,49 +18,43 @@
 </p>
 
 <p align="center">
-  <a href="#-downloads">Downloads</a> •
+  <a href="https://github.com/blakejjia/winflow/releases/latest"><strong>Download for Windows</strong></a> •
   <a href="#-visual-showcase">Showcase</a> •
   <a href="#-key-features">Features</a> •
   <a href="#%EF%B8%8F-keyboard-shortcuts">Shortcuts</a> •
   <a href="#-getting-started">Getting Started</a> •
-  <a href="#%EF%B8%8F-tech-stack">Tech Stack</a>
+  <a href="#%EF%B8%8F-tech-stack--architecture">Tech Stack</a>
 </p>
 
 ---
 
-WinFlow is a native Windows desktop utility designed for lightning-fast speech-to-text dictation, in-place AI text editing, and intelligent meeting transcription. A opensource, free wisper flow alternative.
+Click in an email, chat, or document and hold <kbd>CapsLock</kbd> while you speak. WinFlow transcribes your words, cleans up the wording, and pastes the result at the cursor. Double-tap for hands-free dictation.
 
-Bring your own API key (Groq, OpenAI, Ollama, or any OpenAI-compatible endpoint) and enjoy ultra-fast, privacy-first voice writing without monthly subscription lock-ins.
-
----
+Use your own API key or connect local speech and chat models. Screen context is optional and starts off.
 
 ## 📸 Visual Showcase
 
-<div align="center">
+### Dictate with CapsLock
 
-### 🎙️ The Voice-Writing Space
-*Personal dashboard with today's dictations, WPM speed, streak tracker, and audio device control.*
+The Home screen shows your shortcuts, writing speed, and five most recent dictations. Copy a result without leaving the page.
 
-<img src="docs/assets/winflow-interface.png" width="90%" alt="WinFlow Main Dashboard" style="border-radius: 8px; box-shadow: 0 4px 16px rgba(0,0,0,0.15);" />
+![WinFlow Home with CapsLock shortcuts and recent dictations](docs/assets/winflow-interface.png)
 
-<br/><br/>
+### Keep writing when cleanup is unavailable
 
-### 📋 Wispr-Flow Style Meeting Intelligence
-*Simultaneous dual-loop recording (Mic + System Audio), auto map-reduce summarization, and grounded Q&A.*
+If cleanup fails during ordinary dictation, WinFlow pastes the raw transcript and skips automatic Enter. Choose **Polish again** to update the saved text without recording again or changing your active document. If a selection edit fails, WinFlow leaves the selected text alone.
 
-| 📝 Themed Markdown Minutes | 💬 Diarized Conversation | 🤖 Grounded Meeting Q&A |
-| :---: | :---: | :---: |
-| <img src="docs/assets/notes-summary.png" width="310" alt="Meeting Summary" /> | <img src="docs/assets/notes-transcript.png" width="310" alt="Diarized Transcript" /> | <img src="docs/assets/notes-ask.png" width="310" alt="Ask AI Chat" /> |
-| *Auto-structured minutes, action items & reading time* | *Dual-speaker bubbles (`[You]` vs `[Others]`)* | *Streaming Q&A strictly grounded in the meeting* |
+History opens on the last five days. Use the date filter to search all retained entries.
 
-<br/>
+![History showing a raw transcript with the Polish again button](docs/assets/winflow-history.png)
 
-### 🗂️ Chronological Meeting Library
-*Date-grouped meeting timeline (Today, Yesterday, Date headers) with real-time keyword search.*
+### Find a decision after a meeting
 
-<img src="docs/assets/notes-search.png" width="85%" alt="Notes Search & Library" style="border-radius: 8px; box-shadow: 0 4px 16px rgba(0,0,0,0.15);" />
+Search your notes, read the summary, or ask a follow-up question. Keep your own observations in **My thoughts**.
 
-</div>
+![Notes with the meeting library, decisions, and next steps](docs/assets/notes-summary.png)
+
+*Screenshots use sample dictations and meetings.*
 
 ---
 
@@ -69,7 +63,7 @@ Bring your own API key (Groq, OpenAI, Ollama, or any OpenAI-compatible endpoint)
 ### 🎙️ Push-to-Talk & Smart Lock Modes
 - **Push-to-Talk**: Hold <kbd>CapsLock</kbd> to record, release to transcribe and paste directly into the active application.
 - **Hands-Free Lock Mode**: Double-tap <kbd>CapsLock</kbd> to lock recording for long dictations.
-- **Non-Activating Floating Overlay HUD**: A sleek, minimal waveform bar floats on screen while recording, providing real-time audio visualization without ever stealing keyboard or window focus.
+- **Floating HUD** shows a waveform while you hold the key. Hands-free mode adds a timer. The overlay leaves keyboard focus in your app.
 - **Accidental-Tap Guard & Game Passthrough**: Normal taps pass through cleanly; automatically suspends hotkeys when fullscreen games or elevated admin windows are active.
 
 ### 🧠 In-Place AI Text Transformation
@@ -83,9 +77,10 @@ Bring your own API key (Groq, OpenAI, Ollama, or any OpenAI-compatible endpoint)
 - **Ask Note AI**: Interactive chat box right inside the note page. Ask questions with streaming responses grounded strictly in the meeting transcript and minutes.
 - **Private "My Thoughts"**: Dedicated local scratchpad with debounced auto-saving—strictly private and never sent to cloud models or exported.
 
-### ⚡ Instant Offline Snippets & Custom Vocabulary
-- **Zero-Latency Snippet Expander**: Speak trigger phrases to instantly expand templates (e.g., *"my email"* → `you@example.com`) without network or AI latency.
-- **Personal Words Dictionary**: Teach WinFlow your specific technical jargon, acronyms, and proper names for 100% spelling precision.
+### Personalization
+
+- **Voice shortcuts** expand spoken phrases into saved text. For example, say *“my email”* to insert `you@example.com`. Matching runs locally after transcription.
+- **Personal dictionary** helps cleanup recognize names, acronyms, and technical terms.
 
 ### App writing and local usage
 
@@ -110,9 +105,10 @@ Open **Settings → App writing**. Usage recording, long-term reports and writin
 - **Settings → General → Interface language** switches the main interface between English and Simplified Chinese independently of speech recognition. Some tray messages, diagnostics and provider responses remain in English.
 
 ### 🛡️ Privacy & Local Security First
-- **Hardware-Backed Encryption**: Sensitive API keys are protected using **Windows DPAPI** (Data Protection API).
+- **API key protection**: Sensitive API keys are protected using **Windows DPAPI** (Data Protection API).
 - **Safe Clipboard Handling**: When enabled, restores supported formats after pasting unless the clipboard has changed.
-- **Zero Telemetry**: Notes and history are saved locally. Configured providers process audio and text under their retention policies. Screen context is opt-in under Settings → Privacy and may send screenshots, app names, titles and selections.
+- **Local diagnostics** in `%LOCALAPPDATA%\WinFlow\Diagnostics` keep seven days of stage results, model IDs, timings, and retry details. Logs omit audio, transcripts, screenshots, and API keys.
+- **Data storage**: Notes and history are saved locally. Configured providers process audio and text under their retention policies. Screen context is opt-in under Settings → Privacy and may send screenshots, app names, titles and selections.
 
 ---
 
@@ -130,13 +126,13 @@ Open **Settings → App writing**. Usage recording, long-term reports and writin
 
 ## 📦 Downloads
 
-Choose the package that suits your preference from the **[Latest Release (v1.0.0)](https://github.com/blakejjia/winflow/releases/latest)**:
+Choose the package that suits your preference from the **[latest release](https://github.com/blakejjia/winflow/releases/latest)**:
 
 | Distribution | File | Description |
 | :--- | :--- | :--- |
-| **Setup Wizard** *(Recommended)* | `WinFlow-1.0.0-Setup.exe` | Standard Windows installer with desktop/start menu shortcuts, per-user setup, and clean uninstaller |
-| **Portable Single-File** | `WinFlow-v1.0.0-Portable.exe` | Fully self-contained single executable. Zero dependencies, run anywhere |
-| **Portable Zip** | `WinFlow-v1.0.0-Portable.zip` | Standalone executable bundled with README and documentation |
+| **Setup Wizard** *(Recommended)* | `WinFlow-<version>-Setup.exe` | Standard Windows installer with desktop/start menu shortcuts, per-user setup, and clean uninstaller |
+| **Portable Single-File** | `WinFlow-v<version>-Portable.exe` | Fully self-contained single executable. Zero dependencies, run anywhere |
+| **Portable Zip** | `WinFlow-v<version>-Portable.zip` | Standalone executable bundled with README |
 | **Checksums** | `SHA256SUMS.txt` | Cryptographic verification hashes for all release artifacts |
 
 ---
