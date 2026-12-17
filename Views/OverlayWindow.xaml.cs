@@ -19,12 +19,11 @@ namespace WinFlow.Views;
 /// </summary>
 public partial class OverlayWindow : Window
 {
-    private const double CapsuleWidth = 144;
+    private const double CapsuleWidth = 76;
     private const double CapsuleHeight = 36;
     private const double MeetingWidth = 116;
     private readonly System.Diagnostics.Stopwatch _dictationTime = new();
     private int _displaySeconds = -1;
-    private bool _heardAudio;
     // Idle presence: a slim horizontal bar parallel to the screen's top edge,
     // at ~25% opacity so the user always knows WinFlow is running.
     // All state changes morph/fade from wherever we are.
@@ -489,10 +488,10 @@ public partial class OverlayWindow : Window
         {
             Waveform.Tick();
             var elapsed = _dictationTime.Elapsed;
-            if ((int)elapsed.TotalSeconds != _displaySeconds)
+            if (_dictationTime.IsRunning && (int)elapsed.TotalSeconds != _displaySeconds)
             {
                 _displaySeconds = (int)elapsed.TotalSeconds;
-                DictationClock.Text = !_heardAudio && _displaySeconds >= 4 ? (_appState.Settings.ChineseInterface ? "无声" : "Quiet") : $"{(int)elapsed.TotalMinutes}:{elapsed.Seconds:D2}";
+                DictationClock.Text = $"{(int)elapsed.TotalMinutes}:{elapsed.Seconds:D2}";
             }
             animating = true;
         }
@@ -662,7 +661,9 @@ public partial class OverlayWindow : Window
     {
         var def = state switch
         {
+            HudState.Listening when DictationClock.Visibility == Visibility.Visible => ListeningDef with { W = 120 },
             HudState.Listening => ListeningDef,
+            HudState.Working when _rawFeedback => WorkingDef with { W = 230 },
             HudState.Working => WorkingDef,
             HudState.Advisory => AdvisoryDef,
             HudState.Meeting => MeetingDef,
@@ -687,15 +688,33 @@ public partial class OverlayWindow : Window
         return HudState.Idle;
     }
 
+    private bool _rawFeedback;
+    private int _feedbackVersion;
+
     private void OnPhaseChanged(PipelinePhase phase)
     {
-        Dispatcher.BeginInvoke(() =>
+        var raw = phase == PipelinePhase.Feedback && _appState.UsedRawTranscript;
+        var checkKey = raw && _appState.CheckCleanupKey;
+        Dispatcher.BeginInvoke(async () =>
         {
-            if (phase == PipelinePhase.Recording)
+            // Keep the hint visible without blocking the next recording.
+            int version = ++_feedbackVersion;
+            if (phase == PipelinePhase.Idle && _rawFeedback)
+            {
+                await Task.Delay(1700);
+                if (version != _feedbackVersion || _isClosed) return;
+            }
+            _rawFeedback = raw;
+            WorkingLabel.Foreground = raw
+                ? new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(255, 203, 117))
+                : System.Windows.Media.Brushes.White;
+            bool timed = phase == PipelinePhase.Recording && _appState.IsHandsFreeRecording;
+            DictationClock.Visibility = timed ? Visibility.Visible : Visibility.Collapsed;
+            if (timed)
             {
                 _dictationTime.Restart();
-                _displaySeconds = -1;
-                _heardAudio = false;
+                DictationClock.Text = "0:00";
+                _displaySeconds = 0;
             }
             else _dictationTime.Stop();
             Spinner.Visibility = phase == PipelinePhase.Feedback ? Visibility.Collapsed : Visibility.Visible;
@@ -704,6 +723,8 @@ public partial class OverlayWindow : Window
             {
                 PipelinePhase.Polishing => chinese ? "正在润色…" : "Polishing…",
                 PipelinePhase.Inserting => chinese ? "正在粘贴…" : "Pasting…",
+                PipelinePhase.Feedback when checkKey => chinese ? "已粘贴原文，请检查 API 密钥" : "Raw text pasted · Check API key",
+                PipelinePhase.Feedback when raw => chinese ? "已粘贴原文，暂未润色" : "Pasted without cleanup",
                 PipelinePhase.Feedback => chinese ? "✓  已完成" : "✓  Done",
                 _ => chinese ? "正在转写…" : "Transcribing…"
             };
@@ -796,7 +817,6 @@ public partial class OverlayWindow : Window
     {
         Dispatcher.BeginInvoke(() =>
         {
-            if (level > 0.02f) _heardAudio = true;
             Waveform.AudioLevel = level;
             // During a meeting the mic is live too — feed the same level so the
             // meeting pill's bars dance exactly like the dictation capsule.

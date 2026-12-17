@@ -352,10 +352,16 @@ public partial class MainWindow : FluentWindow
         if (sender is UIElement btn) btn.IsEnabled = false;
         try
         {
+            var polish = item.NeedsPolish;
             var ok = await _appState.RetryHistoryItemAsync(item);
             RefreshHistory();
             RefreshHome();
-            if (ok)
+            if (polish)
+            {
+                if (ok) ShowSnackbar(T("Polished", "已润色"), T("Copy the result from History.", "可从历史记录复制结果。"), ControlAppearance.Success, SymbolRegular.CheckmarkCircle24);
+                else ShowSnackbar(T("Cleanup unavailable", "暂时无法润色"), T("The original is still saved.", "已保留原文。"), ControlAppearance.Danger, SymbolRegular.DismissCircle24);
+            }
+            else if (ok)
             {
                 ShowSnackbar("Recovered", "Your words are back — copy them from History.", ControlAppearance.Success, SymbolRegular.CheckmarkCircle24);
             }

@@ -205,12 +205,12 @@ public class AppStatePipelineTests
         MockTextInjector? injector = null,
         MockSettingsService? settings = null,
         IHistoryStore? historyStore = null,
-        PendingAudioStore? pendingAudio = null)
+        PendingAudioStore? pendingAudio = null, MockContextService? context = null)
     {
         return new AppState(
             audio ?? new MockAudioRecorder(),
             hook ?? new MockKeyboardHook(),
-            new MockContextService(),
+            context ?? new MockContextService(),
             transcription ?? new MockTranscriptionService(),
             new MockContextVisionService(),
             post ?? new MockPostProcessingService(),
@@ -251,7 +251,8 @@ public class AppStatePipelineTests
         var injector = new MockTextInjector();
         var settings = new MockSettingsService { Settings = new AppSettings() }; // no key
         using var temp = new TempPendingDir();
-        var appState = CreatePipeline(hook: hook, injector: injector, settings: settings, pendingAudio: temp.Store);
+        var appState = CreatePipeline(hook: hook, injector: injector, settings: settings, pendingAudio: temp.Store,
+            transcription: new MockTranscriptionService { Transcript = "" });
         appState.MinimumDictationDuration = TimeSpan.Zero;
         await appState.InitializeAsync();
 
@@ -273,7 +274,8 @@ public class AppStatePipelineTests
         var hook = new MockKeyboardHook();
         var settings = new MockSettingsService { Settings = new AppSettings() }; // no key -> error path
         using var temp = new TempPendingDir();
-        var appState = CreatePipeline(hook: hook, settings: settings, pendingAudio: temp.Store);
+        var appState = CreatePipeline(hook: hook, settings: settings, pendingAudio: temp.Store,
+            transcription: new MockTranscriptionService { Transcript = "" });
         appState.MinimumDictationDuration = TimeSpan.Zero;
         await appState.InitializeAsync();
 
@@ -434,8 +436,10 @@ public class AppStatePipelineTests
         Assert.True(File.Exists(failed.AudioFilePath));
     }
 
-    [Fact]
-    public async Task CleanupFails_KeepsRawTranscript_RetryRecoversWithoutNewTranscription()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CleanupFails_ProtectsSelectionAndEnter_ManualPolishNeverPastes(bool edit)
     {
         var hook = new MockKeyboardHook();
         var transcription = new MockTranscriptionService();
@@ -443,7 +447,9 @@ public class AppStatePipelineTests
         var injector = new MockTextInjector();
         using var temp = new TempPendingDir();
         var appState = CreatePipeline(hook: hook, transcription: transcription, post: post,
-            injector: injector, pendingAudio: temp.Store);
+            injector: injector, pendingAudio: temp.Store,
+            settings: new MockSettingsService { Settings = { ContextCaptureEnabled = edit, PressEnterAfterDictation = true } },
+            context: new MockContextService { Snapshot = { SelectedText = edit ? "original" : null } });
         appState.MinimumDictationDuration = TimeSpan.Zero;
         await appState.InitializeAsync();
 
@@ -452,9 +458,12 @@ public class AppStatePipelineTests
         await appState.WaitForIdleAsync(5000);
 
         var failed = Assert.Single(appState.History);
-        Assert.True(failed.HasError);
+        Assert.Equal(edit, failed.HasError);
+        Assert.True(failed.NeedsPolish);
         Assert.Equal("hello world from mock", failed.RawTranscript);
-        Assert.True(File.Exists(failed.AudioFilePath));
+        Assert.Equal(edit ? null : failed.RawTranscript, injector.InjectedText);
+        Assert.False(injector.PressEnterPassed);
+        Assert.Null(failed.AudioFilePath);
         var transcriptionCalls = transcription.CallCount;
 
         post.FailuresBeforeSuccess = 0;
@@ -463,7 +472,8 @@ public class AppStatePipelineTests
         Assert.True(ok);
         Assert.Equal("Hello, world from mock.", failed.CleanedText);
         Assert.Equal(transcriptionCalls, transcription.CallCount); // reused the saved transcript
-        Assert.Null(injector.InjectedText);
+        Assert.False(failed.NeedsPolish);
+        Assert.Equal(edit ? null : failed.RawTranscript, injector.InjectedText);
     }
 
     [Fact]

@@ -69,6 +69,7 @@ public class ContextVisionService : IContextVisionService
             temperature = 0.2
         };
 
+        var timer = System.Diagnostics.Stopwatch.StartNew();
         try
         {
             using var request = new HttpRequestMessage(HttpMethod.Post, endpoint);
@@ -78,6 +79,7 @@ public class ContextVisionService : IContextVisionService
             using var response = await _httpClient.SendAsync(request, ct);
             if (!response.IsSuccessStatusCode)
             {
+                PipelineLog.Write("vision", $"http-{(int)response.StatusCode}", model, timer.ElapsedMilliseconds);
                 return fallbackSummary;
             }
 
@@ -89,10 +91,12 @@ public class ContextVisionService : IContextVisionService
                 .GetProperty("content")
                 .GetString();
 
+            PipelineLog.Write("vision", string.IsNullOrWhiteSpace(content) ? "empty" : "ok", model, timer.ElapsedMilliseconds);
             return !string.IsNullOrWhiteSpace(content) ? content.Trim() : fallbackSummary;
         }
-        catch
+        catch (Exception ex)
         {
+            PipelineLog.Write("vision", ct.IsCancellationRequested ? "cancelled" : PipelineLog.Failure(ex), model, timer.ElapsedMilliseconds);
             return fallbackSummary;
         }
     }

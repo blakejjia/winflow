@@ -180,6 +180,9 @@
                                                            Margin="0,4,0,0"/>
                                             </StackPanel>
                                             <StackPanel Grid.Column="2" Orientation="Horizontal">
+                                                <ui:Button Content="{DynamicResource Ui.PolishAgain}" Appearance="Transparent" FontSize="12"
+                                                           Visibility="{Binding NeedsPolish, Converter={StaticResource BoolToVis}}"
+                                                           Click="RetryHistoryItem_Click" Tag="{Binding}"/>
                                                 <ui:Button Style="{StaticResource QuietIconButtonStyle}"
                                                            ToolTip="{DynamicResource Ui.RetryFromTheSavedRecording}"
                                                            Visibility="{Binding CanRetry, Converter={StaticResource BoolToVis}}"
@@ -283,6 +286,9 @@
                                                             <Style TargetType="TextBlock">
                                                                 <Setter Property="Foreground" Value="{DynamicResource FlowAccentBrush}"/>
                                                                 <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding NeedsPolish}" Value="True">
+                                                                        <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}"/>
+                                                                    </DataTrigger>
                                                                     <DataTrigger Binding="{Binding HasError}" Value="True">
                                                                         <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}"/>
                                                                     </DataTrigger>
@@ -321,6 +327,9 @@
                                                                Margin="0,4,0,0"/>
                                                 </StackPanel>
                                                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Top">
+                                                    <ui:Button Content="{DynamicResource Ui.PolishAgain}" Appearance="Transparent" FontSize="12"
+                                                               Visibility="{Binding NeedsPolish, Converter={StaticResource BoolToVis}}"
+                                                               Click="RetryHistoryItem_Click" Tag="{Binding}"/>
                                                     <ui:Button Style="{StaticResource QuietIconButtonStyle}"
                                                                ToolTip="{DynamicResource Ui.RetryFromTheSavedRecording}"
                                                                Visibility="{Binding CanRetry, Converter={StaticResource BoolToVis}}"

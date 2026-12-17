@@ -11,7 +11,7 @@ internal sealed class TranscriptionException(string message, HttpStatusCode stat
 
 /// <summary>
 /// Retries a transcription request up to three attempts with short backoffs
-/// (0.5s after the first failure, 2s after the second). Cancellation is never
+/// (1s after the first failure, 3s after the second). Cancellation is never
 /// retried — Escape or a superseding run must stop immediately. After the third
 /// failure the exception propagates so the caller can keep the audio for a
 /// manual retry instead of losing the recording.
@@ -23,8 +23,8 @@ public static class TranscriptionRetry
     /// <summary>Delays between attempts; internal setter exists for tests.</summary>
     internal static TimeSpan[] RetryDelays { get; set; } =
     {
-        TimeSpan.FromMilliseconds(500),
-        TimeSpan.FromSeconds(2)
+        TimeSpan.FromSeconds(1),
+        TimeSpan.FromSeconds(3)
     };
 
     public static async Task<string> RunAsync(

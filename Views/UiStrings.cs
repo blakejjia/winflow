@@ -40,6 +40,7 @@ internal static class UiStrings
         ("Ui.EstimatedTypingTimeAt40Words", "Estimated typing time at 40 words per minute minus speaking time. Processing time is excluded.", "按每分钟输入 40 个词估算，减去说话时间，不含处理时间。"),
         ("Ui.ViewHistory", "View history  →", "查看历史记录  →"),
         ("Ui.RecentActivity", "Recent activity", "最近听写"),
+        ("Ui.PolishAgain", "Polish again", "重新润色"),
         ("Ui.RetryFromTheSavedRecording", "Retry from the saved recording", "使用保存的录音重试"),
         ("Ui.CopyThisText", "Copy this text", "复制这段文字"),
         ("Ui.NoDictationsTodayYet", "No dictations today yet.", "今天还没有听写记录。"),
@@ -207,7 +208,7 @@ public sealed class HistoryLabelConverter : System.Windows.Data.IValueConverter
         }
         if (value is not Core.Models.PipelineHistoryItem item) return "";
         if (!UiStrings.Chinese) return item.StatusLabel;
-        var status = item.HasError ? "需处理" : item.Usage is { Outcome: not "Completed" } ? "已恢复" :
+        var status = item.HasError ? "需处理" : item.NeedsPolish ? "原文 · 未润色" : item.Usage is { Outcome: not "Completed" } ? "已恢复" :
             item.LatencyMs > 0 ? $"已完成   ·   处理耗时 {item.LatencyMs / 1000d:0.0} 秒" : "已完成";
         return item.Usage is { } usage ? $"{status}   ·   {usage.App}   ·   {UiStrings.Mode(usage.Mode)}" : status;
     }

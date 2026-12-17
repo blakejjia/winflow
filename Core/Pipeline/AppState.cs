@@ -44,6 +44,9 @@ public class AppState : IDisposable
     internal TimeSpan MinimumDictationDuration { get; set; } = TimeSpan.FromSeconds(1);
     private float _audioLevel;
     private int _runGeneration;
+    private Guid _runId;
+    public bool CheckCleanupKey { get; private set; }
+    public bool UsedRawTranscript { get; private set; }
     private Task<AppContextSnapshot>? _contextSnapshotTask;
     private AppWriting _recordingWriting = new();
     // Used only by the local rule preview. Never serialize an unlisted process name.
@@ -183,7 +186,7 @@ public class AppState : IDisposable
         {
             case ShortcutAction.HoldStarted:
             case ShortcutAction.ToggleLocked:
-                StartDictation();
+                StartDictation(action == ShortcutAction.ToggleLocked);
                 break;
 
             case ShortcutAction.HoldReleased:
@@ -197,7 +200,9 @@ public class AppState : IDisposable
         }
     }
 
-    private void StartDictation()
+    public bool IsHandsFreeRecording { get; private set; }
+
+    private void StartDictation(bool handsFree)
     {
         CancellationToken ct;
         lock (_stateLock)
@@ -210,6 +215,10 @@ public class AppState : IDisposable
             _currentCts?.Dispose();
             _currentCts = new CancellationTokenSource();
             ct = _currentCts.Token;
+            _runId = Guid.NewGuid();
+            CheckCleanupKey = false;
+            UsedRawTranscript = false;
+            IsHandsFreeRecording = handsFree;
             _phase = PipelinePhase.Recording;
             _recordingWriting = Settings.Writing;
             _lastWritingProcess = null;
@@ -231,7 +240,7 @@ public class AppState : IDisposable
             lock (_stateLock)
             {
                 _contextSnapshotTask = snapshotTask;
-                _contextVisionTask = Settings.ContextCaptureEnabled ? ContinueWithVision(snapshotTask, ct) : Task.FromResult(string.Empty);
+                _contextVisionTask = Settings.ContextCaptureEnabled ? ContinueWithVision(snapshotTask, ct, _runId) : Task.FromResult(string.Empty);
             }
         }
         catch (Exception ex)
@@ -240,12 +249,19 @@ public class AppState : IDisposable
         }
     }
 
-    private async Task<string> ContinueWithVision(Task<AppContextSnapshot> snapshotTask, CancellationToken ct)
+    private async Task<string> ContinueWithVision(Task<AppContextSnapshot> snapshotTask, CancellationToken ct, Guid runId)
     {
+        PipelineLog.Run.Value = runId;
         try
         {
             var snapshot = await snapshotTask;
-            if (ct.IsCancellationRequested || !Settings.ContextCaptureEnabled || string.IsNullOrEmpty(snapshot.ScreenshotBase64Jpeg)) return string.Empty;
+            if (ct.IsCancellationRequested || !Settings.ContextCaptureEnabled) return string.Empty;
+            if (string.IsNullOrEmpty(snapshot.ScreenshotBase64Jpeg))
+            {
+                PipelineLog.Write("vision", Settings.Local.Enabled && string.IsNullOrWhiteSpace(Settings.Local.VisionModel)
+                    ? "no-local-model" : AppWriting.IsExcluded(snapshot.ProcessName, Settings.ScreenExclusions) ? "excluded" : "no-capture");
+                return string.Empty;
+            }
 
             return await _contextVisionService.SynthesizeContextAsync(
                 snapshot.ScreenshotBase64Jpeg,
@@ -273,6 +289,7 @@ public class AppState : IDisposable
         Task<AppContextSnapshot>? snapshotTask;
         Task<string>? visionTask;
         int generation;
+        Guid runId;
 
         lock (_stateLock)
         {
@@ -281,6 +298,7 @@ public class AppState : IDisposable
             ct = _currentCts?.Token ?? CancellationToken.None;
             writing = _recordingWriting;
             snapshotTask = _contextSnapshotTask;
+            runId = _runId;
             visionTask = _contextVisionTask;
             generation = _runGeneration;
         }
@@ -289,6 +307,8 @@ public class AppState : IDisposable
 
         _ = Task.Run(async () =>
         {
+            PipelineLog.Run.Value = runId;
+            if (!Settings.ContextCaptureEnabled) PipelineLog.Write("vision", "disabled");
             var sw = Stopwatch.StartNew();
             string rawTranscript = string.Empty;
             string cleanedText = string.Empty;
@@ -298,12 +318,16 @@ public class AppState : IDisposable
             bool keepAudio = false;
             var transcriptionTimer = new Stopwatch();
             var cleanupTimer = new Stopwatch();
-            var metrics = new CleanupMetrics();
+            bool needsPolish = false;
+            bool checkKey = false;
+            var metrics = new CleanupMetrics { SpeechSeconds = speechSeconds };
             var mode = "Default";
             var outcome = "TranscriptionFailed";
 
             void Record(PipelineHistoryItem item)
             {
+                item.Id = runId;
+                item.NeedsPolish = needsPolish;
                 item.DurationSeconds = speechSeconds;
                 item.LatencyMs = sw.ElapsedMilliseconds;
                 var process = snapshot?.ProcessName ??
@@ -395,20 +419,6 @@ public class AppState : IDisposable
                 }
                 else
                 {
-                    // LLM cleanup needs a key; macros above intentionally work offline.
-                    if (!Settings.Local.Enabled && string.IsNullOrWhiteSpace(Settings.GroqApiKey))
-                    {
-                        keepAudio = true;
-                        Record(new PipelineHistoryItem
-                        {
-                            RawTranscript = rawTranscript,
-                            ErrorMessage = "No API key yet — add one in Settings, then retry.",
-                            AudioFilePath = audioPath
-                        });
-                        HandleError("No API key yet — add one in Settings to start dictating.", generation);
-                        return;
-                    }
-
                     // Await concurrent vision synthesis with 2000ms timeout
                     if (visionTask != null)
                     {
@@ -417,6 +427,7 @@ public class AppState : IDisposable
                         {
                             contextSummary = await visionTask;
                         }
+                        else PipelineLog.Write("vision", "wait-timeout");
                     }
 
                     if (!Settings.ContextCaptureEnabled)
@@ -437,11 +448,39 @@ public class AppState : IDisposable
                     cleanupTimer.Start();
                     try
                     {
+                        if (!Settings.Local.Enabled && string.IsNullOrWhiteSpace(Settings.GroqApiKey))
+                            throw new InvalidOperationException("Missing cleanup key.");
                         cleanedText = await _postProcessingService.CleanupTranscriptAsync(
                             rawTranscript, contextSummary, Settings.CustomVocabulary, selectedText,
                             ct, style, metrics);
                     }
+                    catch (Exception ex) when (!ct.IsCancellationRequested)
+                    {
+                        checkKey = !Settings.Local.Enabled && (string.IsNullOrWhiteSpace(Settings.GroqApiKey) ||
+                            ex is System.Net.Http.HttpRequestException { StatusCode: System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.Forbidden });
+                        PipelineLog.Write("cleanup-final", checkKey ? "check-key" : PipelineLog.Failure(ex));
+                    }
                     finally { cleanupTimer.Stop(); }
+
+                    ct.ThrowIfCancellationRequested();
+                    if (string.IsNullOrWhiteSpace(cleanedText) && !metrics.Filtered)
+                    {
+                        needsPolish = true;
+                        if (!string.IsNullOrWhiteSpace(selectedText))
+                        {
+                            PipelineLog.Write("fallback", "selection-protected");
+                            Record(new PipelineHistoryItem
+                            {
+                                RawTranscript = rawTranscript, SelectedText = selectedText, IsCommandMode = true,
+                                ErrorMessage = Settings.ChineseInterface ? "润色失败，选区未修改。" : "Cleanup failed. Selection unchanged."
+                            });
+                            HandleError(Settings.ChineseInterface ? "选区未修改，请在历史记录重试。" : "Selection unchanged. Retry in History.", generation);
+                            return;
+                        }
+                        cleanedText = rawTranscript;
+                        pressEnterAfter = false;
+                        PipelineLog.Write("fallback", "raw");
+                    }
                 }
 
                 if (ct.IsCancellationRequested)
@@ -465,6 +504,8 @@ public class AppState : IDisposable
                 outcome = "PasteFailed";
                 Phase = PipelinePhase.Inserting;
                 bool injected = await _textInjector.InjectTextAsync(cleanedText, pressEnterAfter, target: snapshot?.Hwnd ?? IntPtr.Zero, ct: ct);
+                ct.ThrowIfCancellationRequested();
+                PipelineLog.Write("paste", injected ? "sent" : "failed");
                 if (!injected)
                 {
                     Record(new PipelineHistoryItem
@@ -494,6 +535,8 @@ public class AppState : IDisposable
                 Record(historyItem);
                 RunCompleted?.Invoke(historyItem);
 
+                CheckCleanupKey = checkKey;
+                UsedRawTranscript = needsPolish;
                 Phase = PipelinePhase.Feedback;
                 await Task.Delay(300);
             }
@@ -616,12 +659,14 @@ public class AppState : IDisposable
     /// </summary>
     public async Task<bool> RetryHistoryItemAsync(PipelineHistoryItem item, CancellationToken ct = default)
     {
-        if (string.IsNullOrEmpty(item.ErrorMessage)) return false;
+        if (!item.HasError && !item.NeedsPolish) return false;
+        PipelineLog.Run.Value = item.Id;
+        PipelineLog.Write("manual", item.NeedsPolish ? "polish" : "retry");
 
         try
         {
             // A failed paste already has the final text; just clear the error.
-            if (!string.IsNullOrWhiteSpace(item.CleanedText))
+            if (!item.NeedsPolish && !string.IsNullOrWhiteSpace(item.CleanedText))
             {
                 item.ErrorMessage = null;
                 _pendingAudio.Delete(item.AudioFilePath);
@@ -644,7 +689,8 @@ public class AppState : IDisposable
             if (string.IsNullOrWhiteSpace(raw)) return false;
 
             string cleaned;
-            var macroPayload = VoiceMacroMatcher.Match(raw, Settings.VoiceMacros);
+            if (item.IsCommandMode && (!Settings.ContextCaptureEnabled || string.IsNullOrWhiteSpace(item.SelectedText))) return false;
+            var macroPayload = item.NeedsPolish ? null : VoiceMacroMatcher.Match(raw, Settings.VoiceMacros);
             if (macroPayload != null)
             {
                 cleaned = macroPayload;
@@ -652,17 +698,22 @@ public class AppState : IDisposable
             else if (Settings.Local.Enabled || !string.IsNullOrWhiteSpace(Settings.GroqApiKey))
             {
                 cleaned = await _postProcessingService.CleanupTranscriptAsync(
-                    raw, "Manual retry of a saved recording.", Settings.CustomVocabulary, null, ct,
+                    raw, string.Empty, Settings.CustomVocabulary, item.IsCommandMode ? item.SelectedText : null, ct,
                     Settings.Writing.AdaptStyle && item.Usage is { } usage &&
                     !AppWriting.IsExcluded(usage.App, Settings.ScreenExclusions) &&
-                    Enum.TryParse<WritingStyle>(usage.Mode, out var prior) ? prior : WritingStyle.Default);
-                if (string.IsNullOrWhiteSpace(cleaned)) cleaned = raw;
+                    Enum.TryParse<WritingStyle>(usage.Mode, out var prior) ? prior : WritingStyle.Default,
+                    new CleanupMetrics { SpeechSeconds = item.DurationSeconds });
+                if (string.IsNullOrWhiteSpace(cleaned)) return false;
             }
             else
             {
-                cleaned = raw; // no key: the raw transcript is still worth keeping
+                if (item.NeedsPolish) return false;
+                cleaned = raw;
             }
 
+            ct.ThrowIfCancellationRequested();
+            PipelineLog.Write("manual", "recovered");
+            item.NeedsPolish = false;
             item.RawTranscript = raw;
             item.CleanedText = cleaned;
             item.ErrorMessage = null;
@@ -672,12 +723,13 @@ public class AppState : IDisposable
             RunCompleted?.Invoke(item);
             return true;
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
             throw;
         }
-        catch
+        catch (Exception ex)
         {
+            PipelineLog.Write("manual", PipelineLog.Failure(ex));
             // Still failing: keep the error and the audio for the next attempt.
             return false;
         }

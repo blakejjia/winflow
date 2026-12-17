@@ -12,6 +12,7 @@ public class PipelineHistoryItem
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public DictationUsage? Usage { get; set; }
     public long LatencyMs { get; set; }
+    public bool NeedsPolish { get; set; }
     public bool IsCommandMode { get; set; }
     public string? ErrorMessage { get; set; }
 
@@ -26,7 +27,7 @@ public class PipelineHistoryItem
     {
         get
         {
-            var status = HasError ? "Needs attention" : Usage is { Outcome: not "Completed" } ? "Recovered" :
+            var status = HasError ? "Needs attention" : NeedsPolish ? "Raw transcript" : Usage is { Outcome: not "Completed" } ? "Recovered" :
                 LatencyMs > 0 ? $"Completed   ·   {LatencyMs / 1000d:0.0} s processing" : "Completed";
             return Usage == null ? status : $"{status}   ·   {Usage.App}   ·   {Usage.Mode}";
         }
@@ -44,7 +45,7 @@ public class PipelineHistoryItem
     public bool HasError => !string.IsNullOrEmpty(ErrorMessage);
 
     /// <summary>True when a failed run can be retried (saved audio or transcript exists).</summary>
-    public bool CanRetry => HasError &&
+    public bool CanRetry => !NeedsPolish && HasError &&
         (!string.IsNullOrWhiteSpace(CleanedText) ||
          !string.IsNullOrWhiteSpace(RawTranscript) ||
          !string.IsNullOrEmpty(AudioFilePath));

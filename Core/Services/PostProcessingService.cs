@@ -1,3 +1,5 @@
+using System.IO;
+using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Text;
@@ -76,20 +78,43 @@ CUSTOM_VOCABULARY: "{customVocabulary}"
             ? settings.PostProcessingFallbackModel
             : "qwen/qwen3.8-27b";
 
-        try
+        var budget = TimeSpan.FromSeconds(metrics?.SpeechSeconds >= 30 || rawTranscript.Length >= 300 ? 8 : 5);
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        deadline.CancelAfter(budget);
+        var total = System.Diagnostics.Stopwatch.StartNew();
+        for (int attempt = 1; ; attempt++)
         {
-            return await CallModelAsync(endpoint, apiKey, primaryModel, systemPrompt, userMessage, ct, metrics);
-        }
-        catch (Exception ex) when (!ct.IsCancellationRequested && ex is not OperationCanceledException &&
-            ex is not HttpRequestException { StatusCode: System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.Forbidden
-                or System.Net.HttpStatusCode.TooManyRequests or System.Net.HttpStatusCode.RequestEntityTooLarge })
-        {
-            if (!string.Equals(primaryModel, fallbackModel, StringComparison.OrdinalIgnoreCase))
+            var model = attempt == 1 ? primaryModel : fallbackModel;
+            var timer = System.Diagnostics.Stopwatch.StartNew();
+            try
             {
-                return await CallModelAsync(endpoint, apiKey, fallbackModel, systemPrompt, userMessage, ct, metrics);
+                deadline.Token.ThrowIfCancellationRequested();
+                var text = await CallModelAsync(endpoint, apiKey, model, systemPrompt, userMessage, deadline.Token, metrics);
+                deadline.Token.ThrowIfCancellationRequested();
+                PipelineLog.Write("cleanup", text.Length == 0 ? "filtered" : "ok", model, timer.ElapsedMilliseconds, attempt);
+                return text;
             }
-            throw;
+            catch (Exception ex) when (!ct.IsCancellationRequested)
+            {
+                var retryAfter = (ex as CleanupRequestException)?.RetryAfter;
+                PipelineLog.Write("cleanup", PipelineLog.Failure(ex), model, timer.ElapsedMilliseconds, attempt, retryAfter?.TotalMilliseconds);
+                if (deadline.IsCancellationRequested) throw new TimeoutException("Cleanup timed out.", ex);
+                if (attempt >= 2 || !IsTransient(ex)) throw;
+                var delay = retryAfter is { TotalSeconds: > 1 } wait ? wait : TimeSpan.FromSeconds(1);
+                if (delay + TimeSpan.FromMilliseconds(300) >= budget - total.Elapsed) throw;
+                await Task.Delay(delay, deadline.Token);
+            }
         }
+    }
+
+    private static bool IsTransient(Exception ex) => ex is InvalidDataException or TimeoutException or OperationCanceledException
+        or HttpRequestException { StatusCode: null or HttpStatusCode.RequestTimeout or HttpStatusCode.TooManyRequests
+            or HttpStatusCode.InternalServerError or HttpStatusCode.BadGateway or HttpStatusCode.ServiceUnavailable or HttpStatusCode.GatewayTimeout };
+
+    private sealed class CleanupRequestException(HttpStatusCode status, TimeSpan? retryAfter)
+        : HttpRequestException($"Text processing failed (HTTP {(int)status}).", null, status)
+    {
+        internal TimeSpan? RetryAfter { get; } = retryAfter;
     }
 
     private async Task<string> CallModelAsync(
@@ -119,13 +144,15 @@ CUSTOM_VOCABULARY: "{customVocabulary}"
         using var response = await _httpClient.SendAsync(request, ct);
         if (!response.IsSuccessStatusCode)
         {
-            throw new HttpRequestException($"Text processing failed (HTTP {(int)response.StatusCode}).", null, response.StatusCode);
+            var retry = response.Headers.RetryAfter;
+            throw new CleanupRequestException(response.StatusCode, retry?.Delta ?? (retry?.Date - DateTimeOffset.UtcNow));
         }
 
         var json = await response.Content.ReadAsStringAsync(ct);
         using var doc = JsonDocument.Parse(json);
-        var content = doc.RootElement
-            .GetProperty("choices")[0]
+        if (!doc.RootElement.TryGetProperty("choices", out var choices) || choices.GetArrayLength() == 0)
+            throw new InvalidDataException("No cleanup result.");
+        var content = choices[0]
             .GetProperty("message")
             .GetProperty("content")
             .GetString()?.Trim();
@@ -144,9 +171,10 @@ CUSTOM_VOCABULARY: "{customVocabulary}"
 
         if (string.Equals(content, "EMPTY", StringComparison.OrdinalIgnoreCase))
         {
+            if (metrics != null) metrics.Filtered = true;
             return string.Empty;
         }
 
-        return content ?? string.Empty;
+        return string.IsNullOrWhiteSpace(content) ? throw new InvalidDataException("Empty cleanup result.") : content;
     }
 }

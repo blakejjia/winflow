@@ -84,13 +84,16 @@ public class WindowsTextInjector : ITextInjector
                 return false;
             }
             SetHistoryExclusionMarkers();
-            sequence = GetClipboardSequenceNumber();
-            return true;
         }
         finally
         {
             CloseClipboard();
         }
+
+        // Windows can synthesize additional text formats on CloseClipboard,
+        // advancing the sequence before any other app has copied anything.
+        sequence = GetClipboardSequenceNumber();
+        return GetClipboardOwner() == _owner;
     }
 
     private static bool Held(int key) => GetAsyncKeyState(key) < 0;
@@ -173,6 +176,9 @@ public class WindowsTextInjector : ITextInjector
 
     [DllImport("user32.dll")]
     private static extern uint GetClipboardSequenceNumber();
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetClipboardOwner();
 
     [DllImport("user32.dll", SetLastError = true)]
     private static extern uint SendInput(uint nInputs, [In] INPUT[] pInputs, int cbSize);

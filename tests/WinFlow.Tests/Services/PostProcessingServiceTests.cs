@@ -11,12 +11,15 @@ public class PostProcessingServiceTests
 {
     private class MockChatHandler : HttpMessageHandler
     {
+        public HttpResponseMessage? FirstResponse { get; set; }
+        public int Calls { get; private set; }
         public HttpRequestMessage? LastRequest { get; private set; }
         public string LastRequestBody { get; private set; } = string.Empty;
         public string ResponseContent { get; set; } = "Hello, world! This is cleaned.";
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
+            if (++Calls == 1 && FirstResponse != null) return FirstResponse;
             LastRequest = request;
             if (request.Content != null)
             {
@@ -33,6 +36,26 @@ public class PostProcessingServiceTests
                 Content = new StringContent(json, Encoding.UTF8, "application/json")
             };
         }
+    }
+
+    [Fact]
+    public async Task Cleanup_RetriesTransientFailureButHonorsLongRateLimit()
+    {
+        var handler = new MockChatHandler { FirstResponse = new HttpResponseMessage(HttpStatusCode.BadGateway) };
+        using var http = new HttpClient(handler);
+        var settings = new AppSettings { GroqApiKey = "test", PostProcessingFallbackModel = "backup" };
+        var service = new PostProcessingService(http, settings);
+        Assert.Equal(handler.ResponseContent, await service.CleanupTranscriptAsync("hello", "", ""));
+        Assert.Equal(2, handler.Calls);
+        Assert.Contains("backup", handler.LastRequestBody);
+
+        var busy = new HttpResponseMessage(HttpStatusCode.TooManyRequests);
+        busy.Headers.RetryAfter = new System.Net.Http.Headers.RetryConditionHeaderValue(TimeSpan.FromSeconds(30));
+        var limited = new MockChatHandler { FirstResponse = busy };
+        using var limitedHttp = new HttpClient(limited);
+        await Assert.ThrowsAnyAsync<HttpRequestException>(() =>
+            new PostProcessingService(limitedHttp, settings).CleanupTranscriptAsync("hello", "", ""));
+        Assert.Equal(1, limited.Calls);
     }
 
     [Fact]

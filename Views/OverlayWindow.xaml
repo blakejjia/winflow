@@ -24,9 +24,8 @@
                 Canvas.Left="84" Canvas.Top="0">
             <Grid>
                 <StackPanel x:Name="ListeningPanel" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
-                    <Ellipse Width="7" Height="7" Fill="#55E4BF" Margin="0,0,8,0"/>
                     <controls:WaveformVisualizer x:Name="Waveform" VerticalAlignment="Center"/>
-                    <TextBlock x:Name="DictationClock" Text="0:00" Foreground="White" FontWeight="SemiBold"
+                    <TextBlock x:Name="DictationClock" Visibility="Collapsed" Text="0:00" Foreground="White" FontWeight="SemiBold"
                                FontSize="12" VerticalAlignment="Center" Margin="9,0,0,0"/>
                 </StackPanel>
 

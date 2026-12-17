@@ -22,7 +22,27 @@ public class TranscriptionService : ITranscriptionService
     }
 
     public Task<string> TranscribeAsync(byte[] wavBytes, string? language = null, CancellationToken ct = default)
-        => TranscriptionRetry.RunAsync(innerCt => TranscribeOnceAsync(wavBytes, language, innerCt), ct);
+    {
+        int attempt = 0;
+        return TranscriptionRetry.RunAsync(async innerCt =>
+        {
+            attempt++;
+            var timer = System.Diagnostics.Stopwatch.StartNew();
+            var model = _settingsProvider.Current.ForInference().TranscriptionModel;
+            try
+            {
+                var text = await TranscribeOnceAsync(wavBytes, language, innerCt);
+                PipelineLog.Write("transcription", string.IsNullOrWhiteSpace(text) ? "empty" : "ok", model, timer.ElapsedMilliseconds, attempt);
+                return text;
+            }
+            catch (Exception ex) when (!ct.IsCancellationRequested)
+            {
+                PipelineLog.Write("transcription", PipelineLog.Failure(ex), model, timer.ElapsedMilliseconds, attempt,
+                    (ex as TranscriptionException)?.RetryAfter?.TotalMilliseconds);
+                throw;
+            }
+        }, ct);
+    }
 
     private async Task<string> TranscribeOnceAsync(byte[] wavBytes, string? language, CancellationToken ct)
     {

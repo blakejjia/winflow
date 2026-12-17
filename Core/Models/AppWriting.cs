@@ -65,6 +65,8 @@ public sealed class DictationUsage
 
 public sealed class CleanupMetrics
 {
+    public bool Filtered { get; set; }
+    public double SpeechSeconds { get; set; }
     public string? Model { get; set; }
     public int? PromptTokens { get; set; }
     public int? CompletionTokens { get; set; }
